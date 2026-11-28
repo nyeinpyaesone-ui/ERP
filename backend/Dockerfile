@@ -5,9 +5,11 @@
 # Both stages use the same Python, Alpine and musl ABI. The builder installs
 # native build dependencies; the runtime keeps only shared libraries required
 # by the application. Buildx can publish linux/amd64 and linux/arm64 manifests.
+#
+# Python 3.11 is the repository's documented and CI-tested baseline.
 ###############################################################################
 
-FROM python:3.15-alpine3.24 AS builder
+FROM python:3.11-alpine3.24 AS builder
 
 WORKDIR /app
 
@@ -31,7 +33,7 @@ RUN python -m pip install --no-cache-dir --upgrade "pip>=26.1.2" \
         "wheel>=0.46.2" \
         "jaraco.context>=6.1.0"
 
-FROM python:3.15-alpine3.24 AS runtime
+FROM python:3.11-alpine3.24 AS runtime
 
 WORKDIR /app
 
