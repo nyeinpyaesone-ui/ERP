@@ -2,6 +2,13 @@
 
 Welcome to the ERP SOLUTION! This guide will get you productive in under 30 minutes.
 
+## GitHub Codespaces
+
+For the supported cloud development environment, follow
+[GitHub Codespaces setup](GITHUB_CODESPACES.md). It provisions the workspace,
+PostgreSQL, Redis, and locked frontend dependencies without requiring a local
+Docker installation.
+
 ## Day 1: Setup (15 minutes)
 
 ### 1. Clone and Install
@@ -57,17 +64,10 @@ ERP/
 │   ├── alembic/          # Database migrations
 │   └── tests/            # Pytest tests
 │
-├── frontend/             # React web app
-│   ├── src/
-│   │   ├── components/   # Reusable UI
-│   │   ├── pages/        # Screen pages
-│   │   ├── hooks/        # Custom hooks
-│   │   └── modules/      # ERP modules
-│   │       ├── bi-dashboard/
-│   │       ├── pos/
-│   │       ├── mrp/
-│   │       └── ecommerce/
-│   └── public/
+├── backend/frontend-react/ # React web app (Vite)
+│   ├── src/                 # Components, routes, hooks, modules
+│   ├── public/
+│   └── package.json
 │
 ├── mobile/               # React Native app
 │   ├── src/
@@ -149,7 +149,7 @@ git push origin feature/my-feature
 | `make dev` | Start development environment |
 | `make test` | Run all tests |
 | `make build` | Build production images |
-| `make push` | Quick push to GitHub |
+| Git feature branch + PR | Recommended safe contribution workflow |
 | `make clean` | Clean build artifacts |
 | `./scripts/gh-manager.sh status` | Show repo status |
 | `./scripts/gh-manager.sh verify` | Full verification |
@@ -166,7 +166,7 @@ git push origin feature/my-feature
 | Cache | Redis 7 |
 | AI/ML | Ollama, OpenAI API |
 | DevOps | Docker, Kubernetes, GitHub Actions |
-| Testing | Pytest, Jest, Playwright |
+| Testing | Pytest, Vitest |
 
 ## Getting Help
 
