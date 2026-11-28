@@ -31,7 +31,9 @@ cd backend/frontend-react
 npm run dev
 ```
 
-Codespaces forwards port 3000 (Vite) and port 8000 (FastAPI). The Vite proxy
+Codespaces forwards port 3000 (Vite) and port 8000 (FastAPI). PostgreSQL and
+Redis remain internal Compose services, reachable by their service hostnames
+from the workspace; their ports are not exposed publicly. The Vite proxy
 forwards `/api` requests to the backend on localhost:8000.
 
 ## Database and cache
@@ -44,9 +46,10 @@ The Codespaces Compose network provides:
 | Redis | `redis` | 6379 |
 
 The workspace receives development-only values for `DATABASE_URL`,
-`REDIS_URL`, `ENVIRONMENT`, and `SECRET_KEY` from
-`.devcontainer/compose.yaml`. Do not reuse these values in staging or
-production, and do not add production credentials to this file.
+`REDIS_URL`, and `ENVIRONMENT` from `.devcontainer/compose.yaml`. The backend
+uses its non-production development default for `SECRET_KEY`; no production
+secrets are provisioned. Do not reuse these settings in staging or production,
+and do not add production credentials to this file.
 
 Database migrations are not run automatically. When a task requires a migrated
 schema, review the migration instructions in
@@ -83,5 +86,6 @@ git commit -m "feat: describe the change"
 git push -u origin feat/short-description
 ```
 
-Review the staged diff before committing. Do not use `make push`: the current
-Makefile target stages every change and pushes directly to `main`.
+Review the staged diff before committing. `make push` now only pushes the
+current non-main branch and never stages or commits files. Direct pushes to
+`main` are blocked by that target; use a pull request.
