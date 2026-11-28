@@ -6,9 +6,10 @@ separate from the production backend and frontend Dockerfiles.
 ## Create a Codespace
 
 1. Open the [ERP repository](https://github.com/nyeinpyaesone-ui/ERP).
-2. Select **Code → Codespaces → Create codespace on main**.
-3. Wait for the container build and post-create dependency installation to finish.
-4. Open a terminal in the Codespace.
+2. To test this pending change, switch to branch `devex/github-codespaces`; after it is merged, use `main`.
+3. Select **Code → Codespaces → Create codespace on devex/github-codespaces** (or `main` after merge).
+4. Wait for the container build and post-create dependency installation to finish.
+5. Open a terminal in the Codespace.
 
 The workspace starts PostgreSQL 15 and Redis 7 as Compose services. Ollama is
 not started by default because it is resource-intensive; configure it separately
