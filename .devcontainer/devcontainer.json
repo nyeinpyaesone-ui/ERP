@@ -4,7 +4,10 @@
   "service": "workspace",
   "workspaceFolder": "/workspaces/ERP",
   "shutdownAction": "stopCompose",
-  "forwardPorts": [3000, 8000, 5432, 6379],
+  "forwardPorts": [
+    3000,
+    8000
+  ],
   "portsAttributes": {
     "3000": {
       "label": "ERP Web (Vite)",
@@ -13,14 +16,6 @@
     "8000": {
       "label": "ERP API (FastAPI)",
       "onAutoForward": "notify"
-    },
-    "5432": {
-      "label": "PostgreSQL",
-      "onAutoForward": "silent"
-    },
-    "6379": {
-      "label": "Redis",
-      "onAutoForward": "silent"
     }
   },
   "postCreateCommand": "bash .devcontainer/post-create.sh",
@@ -46,7 +41,7 @@
   },
   "features": {
     "ghcr.io/devcontainers/features/node:1": {
-      "version": "22"
+      "version": "22.22.2"
     }
   },
   "remoteUser": "vscode",
