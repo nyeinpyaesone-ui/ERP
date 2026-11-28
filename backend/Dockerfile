@@ -11,8 +11,10 @@ FROM python:3.15-alpine3.24 AS builder
 
 WORKDIR /app
 
-# Native dependencies for psycopg2, uvloop and matplotlib on musl platforms.
-RUN apk add --no-cache \
+# Refresh Alpine packages so the image does not retain vulnerable packages
+# inherited from an older base-image layer.
+RUN apk upgrade --no-cache \
+    && apk add --no-cache \
     build-base \
     linux-headers \
     postgresql-dev \
@@ -25,7 +27,7 @@ COPY requirements.txt .
 RUN python -m pip install --no-cache-dir --upgrade "pip>=26.1.2" \
     && pip install --no-cache-dir --prefix=/install -r requirements.txt \
     && pip install --no-cache-dir --prefix=/install --upgrade --ignore-installed \
-        "setuptools>=78.1.1" \
+        "setuptools>=84.1.0" \
         "wheel>=0.46.2" \
         "jaraco.context>=6.1.0"
 
@@ -33,7 +35,9 @@ FROM python:3.15-alpine3.24 AS runtime
 
 WORKDIR /app
 
-RUN apk add --no-cache \
+# Refresh runtime OS libraries independently of the builder stage.
+RUN apk upgrade --no-cache \
+    && apk add --no-cache \
     bash \
     ca-certificates \
     freetype \
@@ -42,7 +46,9 @@ RUN apk add --no-cache \
     libpq \
     libstdc++ \
     && adduser -D -h /home/app -s /bin/bash app \
-    && python -m pip install --no-cache-dir --upgrade "pip>=26.1.2"
+    && python -m pip install --no-cache-dir --upgrade \
+        "pip>=26.1.2" \
+        "setuptools>=84.1.0"
 
 COPY --from=builder /install /usr/local
 COPY --chown=app:app . .
