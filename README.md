@@ -3,7 +3,7 @@
 [![GitHub Actions](https://github.com/nyeinpyaesone-ui/ERP/actions/workflows/ci.yml/badge.svg)](https://github.com/nyeinpyaesone-ui/ERP/actions)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
-[![Node 20+](https://img.shields.io/badge/node-20+-green.svg)](https://nodejs.org/)
+[![Node.js 22+ development](https://img.shields.io/badge/node.js-22%2B%20development-green.svg)](https://nodejs.org/)
 [![React Native](https://img.shields.io/badge/react--native-0.74+-blue.svg)](https://reactnative.dev/)
 [![Docker](https://img.shields.io/badge/docker-ready-blue.svg)](https://www.docker.com/)
 [![Kubernetes](https://img.shields.io/badge/kubernetes-ready-blue.svg)](https://kubernetes.io/)
@@ -41,7 +41,7 @@ startup commands, forwarded ports, and the feature-branch workflow.
 
 ### Local prerequisites
 - Docker & Docker Compose
-- Node.js 20+
+- Node.js 22.22.2+ (frontend development)
 - Python 3.11+
 
 > **Termux / proot-distro (Android arm64)?** Docker cannot run there — use
@@ -138,7 +138,7 @@ cd mobile && npx expo start
 # Development
 make dev        # Start dev environment
 make test       # Run tests
-make push       # Quick push to GitHub
+git push -u origin HEAD  # Push current feature branch after committing
 make clean      # Clean build artifacts
 ```
 
