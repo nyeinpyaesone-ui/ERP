@@ -11,7 +11,7 @@ help:
 	@echo "  make docker-up    Start Docker services"
 	@echo "  make docker-down  Stop Docker services"
 	@echo "  make lint         Run linters"
-	@echo "  make push         Push to GitHub"
+	@echo "  make push         Push current feature branch (no automatic commit)"
 	@echo "  make status       Show repository status"
 
 # Portable npm: prefer npm on PATH (10.9.2 here), fall back to the volatile npm10 bootstrap
@@ -55,9 +55,14 @@ docker-down:
 	docker compose down
 
 push:
-	git add -A
-	git commit -m "update: $(shell date '+%Y-%m-%d %H:%M')" || true
-	git push origin main
+	@branch="$(git branch --show-current)"; \
+	if [ -z "$branch" ]; then \
+		echo "ERROR: detached HEAD; switch to a feature branch first."; exit 1; \
+	fi; \
+	if [ "$branch" = "main" ]; then \
+		echo "ERROR: direct pushes to main are blocked. Push a feature branch and open a pull request."; exit 1; \
+	fi; \
+	git push --set-upstream origin "$branch"
 
 status:
 	git status -sb
