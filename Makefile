@@ -55,7 +55,7 @@ docker-down:
 	docker compose down
 
 push:
-	@branch="$(git branch --show-current)"; \
+	@branch="$$(git branch --show-current)"; \
 	if [ -z "$branch" ]; then \
 		echo "ERROR: detached HEAD; switch to a feature branch first."; exit 1; \
 	fi; \
