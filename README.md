@@ -33,7 +33,13 @@
 
 ## 🚀 Quick Start
 
-### Prerequisites
+### GitHub Codespaces (recommended)
+Open **Code → Codespaces → Create codespace on main**. The repository's
+`.devcontainer` configuration provisions Python 3.11, Node.js 22, PostgreSQL 15,
+and Redis 7. See [docs/GITHUB_CODESPACES.md](docs/GITHUB_CODESPACES.md) for
+startup commands, forwarded ports, and the feature-branch workflow.
+
+### Local prerequisites
 - Docker & Docker Compose
 - Node.js 20+
 - Python 3.11+
@@ -105,7 +111,8 @@ cd mobile && npx expo start
 ### Development
 | Document | Description |
 |----------|-------------|
-| [docs/ONBOARDING.md](docs/ONBOARDING.md) | 30-minute developer onboarding |
+| [docs/ONBOARDING.md](docs/ONBOARDING.md) | Developer onboarding |
+| [docs/GITHUB_CODESPACES.md](docs/GITHUB_CODESPACES.md) | GitHub Codespaces setup and workflow |
 | [docs/API_SUMMARY.md](docs/API_SUMMARY.md) | API endpoints and authentication |
 | [docs/DATABASE_MIGRATIONS.md](docs/DATABASE_MIGRATIONS.md) | Alembic migration guide |
 | [docs/TESTING.md](docs/TESTING.md) | Testing strategy guide |
