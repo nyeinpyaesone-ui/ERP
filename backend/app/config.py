@@ -95,7 +95,8 @@ class Settings(BaseSettings):
         if self.ENVIRONMENT == "prod":
             if not self.TENANT_ISOLATION_READY:
                 raise ValueError(
-                    "Production startup is blocked until global tenant isolation is implemented and verified"
+                    "Production startup is blocked until global tenant isolation "
+                    "is implemented and verified"
                 )
             placeholder = "your-super-secret-key-change-in-production"
             if self.SECRET_KEY.get_secret_value() == placeholder:
