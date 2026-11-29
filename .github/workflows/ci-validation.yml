@@ -10,14 +10,19 @@ permissions:
   contents: read
 
 jobs:
-  backend:
+  smoke:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Python runtime
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-      - name: Workflow validation
-        run: python --version
+      - name: Checkout source without third-party actions
+        run: |
+          set -euo pipefail
+          git init "$GITHUB_WORKSPACE"
+          git -C "$GITHUB_WORKSPACE" remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git -C "$GITHUB_WORKSPACE" fetch --depth=1 origin "$GITHUB_REF"
+          git -C "$GITHUB_WORKSPACE" checkout --detach FETCH_HEAD
+      - name: Verify runner toolchain
+        run: |
+          python3 --version
+          node --version
+          npm --version
+          docker --version
