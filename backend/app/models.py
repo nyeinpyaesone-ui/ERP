@@ -920,10 +920,14 @@ class Tenant(Base):
     is_active = Column(Boolean, nullable=False, server_default="true")
     deleted_at = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
-    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+    updated_at = Column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
 
     users = relationship("User", foreign_keys="User.tenant_id")
-    vendors = relationship("Vendor", back_populates="tenant", cascade="all, delete-orphan")
+    vendors = relationship(
+        "Vendor", back_populates="tenant", cascade="all, delete-orphan"
+    )
     purchase_orders = relationship("PurchaseOrder", back_populates="tenant")
 
 
@@ -975,15 +979,26 @@ class PurchaseOrder(Base):
     vendor = relationship("Vendor", back_populates="purchase_orders")
     requester = relationship("User", foreign_keys=[requester_id])
     approver = relationship("User", foreign_keys=[approver_id])
-    items = relationship("PurchaseOrderItem", back_populates="purchase_order", cascade="all, delete-orphan")
-    approvals = relationship("POApproval", back_populates="purchase_order", cascade="all, delete-orphan")
+    items = relationship(
+        "PurchaseOrderItem",
+        back_populates="purchase_order",
+        cascade="all, delete-orphan",
+    )
+    approvals = relationship(
+        "POApproval", back_populates="purchase_order", cascade="all, delete-orphan"
+    )
 
 
 class PurchaseOrderItem(Base):
     __tablename__ = "purchase_order_items"
 
     id = Column(Integer, primary_key=True, index=True)
-    po_id = Column(Integer, ForeignKey("purchase_orders.id", ondelete="CASCADE"), nullable=False, index=True)
+    po_id = Column(
+        Integer,
+        ForeignKey("purchase_orders.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
     product_id = Column(Integer, ForeignKey("products.id"), nullable=True)
     description = Column(Text, nullable=False)
     quantity = Column(Numeric(10, 2), nullable=False)
