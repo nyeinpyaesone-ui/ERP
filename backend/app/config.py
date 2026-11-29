@@ -6,6 +6,12 @@ from pydantic import SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings
 
 
+# Deliberately false until every business-data model/query is tenant-scoped and
+# cross-tenant integration tests are merged. An environment variable alone
+# must never be able to declare the application production-safe.
+GLOBAL_TENANT_ISOLATION_IMPLEMENTED = False
+
+
 class Settings(BaseSettings):
     APP_NAME: str = "ERP SOLUTION System"
     APP_VERSION: str = "1.8.0"
@@ -93,10 +99,13 @@ class Settings(BaseSettings):
     def _fail_closed_in_prod(self) -> "Settings":
         """Prod must boot with real secrets — refuse the well-known defaults."""
         if self.ENVIRONMENT == "prod":
-            if not self.TENANT_ISOLATION_READY:
+            if (
+                not self.TENANT_ISOLATION_READY
+                or not GLOBAL_TENANT_ISOLATION_IMPLEMENTED
+            ):
                 raise ValueError(
                     "Production startup is blocked until global tenant isolation "
-                    "is implemented and verified"
+                    "is implemented and verified in code and tests"
                 )
             placeholder = "your-super-secret-key-change-in-production"
             if self.SECRET_KEY.get_secret_value() == placeholder:
