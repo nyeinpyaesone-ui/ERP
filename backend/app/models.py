@@ -945,7 +945,9 @@ class Vendor(Base):
     is_active = Column(Boolean, nullable=False, server_default="true")
     rating = Column(Integer, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
-    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+    updated_at = Column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
 
     tenant = relationship("Tenant", back_populates="vendors")
     purchase_orders = relationship("PurchaseOrder", back_populates="vendor")
@@ -1014,7 +1016,12 @@ class POApproval(Base):
     __tablename__ = "po_approvals"
 
     id = Column(Integer, primary_key=True, index=True)
-    po_id = Column(Integer, ForeignKey("purchase_orders.id", ondelete="CASCADE"), nullable=False, index=True)
+    po_id = Column(
+        Integer,
+        ForeignKey("purchase_orders.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
     approver_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     level = Column(Integer, nullable=False)
     status = Column(String(50), nullable=False, server_default="pending")
