@@ -101,16 +101,11 @@ if not root_env.exists():
 else:
     # A root Compose environment must address services by their Compose names.
     db_url = root_values.get("DATABASE_URL", "")
-    if db_url:
-        parts = urlsplit(db_url)
-        if parts.hostname in {"localhost", "127.0.0.1"}:
-            host = "postgres"
-            netloc = parts.netloc.rsplit("@", 1)[-1]
-            auth = parts.netloc.rsplit("@", 1)[0] + "@" if "@" in parts.netloc else ""
-            port = f":{parts.port}" if parts.port else ""
-            root_values["DATABASE_URL"] = urlunsplit(
-                (parts.scheme, f"{auth}{host}{port}", parts.path, parts.query, parts.fragment)
-            )
+    parts = urlsplit(db_url) if db_url else None
+    if not db_url or "CHANGE_ME" in db_url or parts.hostname in {"localhost", "127.0.0.1"}:
+        root_values["DATABASE_URL"] = (
+            f"postgresql://{quote_plus(user)}:{quote_plus(password)}@postgres:5432/{quote_plus(database)}"
+        )
     redis_url = root_values.get("REDIS_URL", "")
     if redis_url:
         parts = urlsplit(redis_url)
