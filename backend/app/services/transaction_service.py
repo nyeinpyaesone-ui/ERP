@@ -107,7 +107,7 @@ class CompensationTransaction:
         try:
             await operation()
             self.compensations.append(compensation)
-        except Exception as e:
+        except Exception:
             await self.rollback()
             raise
 
