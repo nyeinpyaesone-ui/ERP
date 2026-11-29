@@ -2,7 +2,7 @@
 ###############################################################################
 # ERP SOLUTION — Local development bootstrap
 # Installs backend/frontend dependencies and creates local environment files.
-# It does not start services, modify an existing .env, or install the unverified
+# It does not start services or install the unverified
 # mobile app. Run from any directory.
 ###############################################################################
 
@@ -154,7 +154,35 @@ if not backend_env.exists():
     render_env(template, backend_env, backend_values)
     print("Created backend/.env (localhost addresses for the local API process).")
 else:
-    print("Kept existing backend/.env unchanged.")
+    backend_values = parse_env(backend_env)
+    for key, value in root_values.items():
+        current = backend_values.get(key, "")
+        if not current or current.startswith("CHANGE_ME"):
+            backend_values[key] = value
+
+    # Local API processes use localhost, not Compose's internal DNS names.
+    backend_db_url = backend_values.get("DATABASE_URL", "")
+    if not backend_db_url or "CHANGE_ME" in backend_db_url or urlsplit(backend_db_url).hostname == "postgres":
+        compose_parts = urlsplit(root_values.get("DATABASE_URL", ""))
+        if compose_parts.hostname == "postgres":
+            auth = compose_parts.netloc.rsplit("@", 1)[0] + "@" if "@" in compose_parts.netloc else ""
+            port = f":{compose_parts.port}" if compose_parts.port else ""
+            backend_values["DATABASE_URL"] = urlunsplit(
+                (compose_parts.scheme, f"{auth}localhost{port}", compose_parts.path, compose_parts.query, compose_parts.fragment)
+            )
+    backend_redis_url = backend_values.get("REDIS_URL", "")
+    if not backend_redis_url or "CHANGE_ME" in backend_redis_url or urlsplit(backend_redis_url).hostname == "redis":
+        compose_parts = urlsplit(root_values.get("REDIS_URL", ""))
+        if compose_parts.hostname == "redis":
+            auth = compose_parts.netloc.rsplit("@", 1)[0] + "@" if "@" in compose_parts.netloc else ""
+            port = f":{compose_parts.port}" if compose_parts.port else ""
+            backend_values["REDIS_URL"] = urlunsplit(
+                (compose_parts.scheme, f"{auth}localhost{port}", compose_parts.path, compose_parts.query, compose_parts.fragment)
+            )
+    if backend_values.get("ENVIRONMENT") not in {"dev", "test", "prod"}:
+        backend_values["ENVIRONMENT"] = "dev"
+    render_env(backend_env, backend_env, backend_values)
+    print("Preserved configured backend/.env values and filled missing/template settings.")
 
 root_secret = parse_env(root_env).get("SECRET_KEY")
 backend_secret = parse_env(backend_env).get("SECRET_KEY")
