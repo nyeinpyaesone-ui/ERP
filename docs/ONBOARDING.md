@@ -21,7 +21,7 @@ cd ERP
 
 The bootstrap script:
 
-- Creates root `.env` for Docker Compose and `backend/.env` for a locally run API, without overwriting existing files.
+- Creates root `.env` for Docker Compose and `backend/.env` for a locally run API. Existing non-placeholder settings are preserved; missing/template values are filled.
 - Generates a random development `SECRET_KEY` and database password when creating new environment files.
 - Installs Python dependencies from `backend/requirements-dev.txt`.
 - Installs the frontend exactly from `backend/frontend-react/package-lock.json` using `npm ci`.
