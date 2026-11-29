@@ -25,7 +25,7 @@ class TransactionService:
             logger.error(f"Transaction failed: {str(e)}")
             await db.rollback()
             raise
-        except Exception:
+        except Exception as e:
             logger.error(f"Unexpected error in transaction: {str(e)}")
             await db.rollback()
             raise
