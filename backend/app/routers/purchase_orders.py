@@ -123,7 +123,9 @@ def create_purchase_order(
     if any(item.product_id is not None for item in po_data.items):
         raise HTTPException(
             status_code=409,
-            detail="Product links are unavailable until product tenant ownership is enforced",
+            detail=(
+                "Product links are unavailable until product tenant ownership is enforced"
+            ),
         )
 
     subtotal = sum(
@@ -223,7 +225,9 @@ def approve_purchase_order(
             detail="Requester cannot approve their own purchase order",
         )
     if po.status not in {"pending_approval", "draft"}:
-        raise HTTPException(status_code=409, detail="Purchase order is not awaiting approval")
+        raise HTTPException(
+            status_code=409, detail="Purchase order is not awaiting approval"
+        )
 
     try:
         db.add(
@@ -233,7 +237,9 @@ def approve_purchase_order(
                 level=po.approval_level,
                 status="approved" if approval_data.approved else "rejected",
                 comments=approval_data.comments,
-                approved_at=datetime.now(timezone.utc) if approval_data.approved else None,
+                approved_at=(
+                    datetime.now(timezone.utc) if approval_data.approved else None
+                ),
             )
         )
         if not approval_data.approved:
@@ -274,7 +280,12 @@ def list_purchase_orders(
     query = db.query(PurchaseOrder).filter(PurchaseOrder.tenant_id == tenant_id)
     if status_filter:
         query = query.filter(PurchaseOrder.status == status_filter)
-    orders = query.order_by(PurchaseOrder.created_at.desc()).offset(skip).limit(limit).all()
+    orders = (
+        query.order_by(PurchaseOrder.created_at.desc())
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
     return [
         {
             "id": po.id,
