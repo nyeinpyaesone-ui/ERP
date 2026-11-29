@@ -34,34 +34,54 @@
 ## 🚀 Quick Start
 
 ### Prerequisites
-- Docker & Docker Compose
-- Node.js 20+
 - Python 3.11+
+- Node.js 20+ and npm
+- Docker Engine with the Docker Compose v2 plugin for containerized PostgreSQL/Redis
 
-> **Termux / proot-distro (Android arm64)?** Docker cannot run there — use
-> the native mode (venv + native PostgreSQL/Redis) described in
-> [docs/END_USER_INSTALL.md](docs/END_USER_INSTALL.md#termux--proot-distro-android-arm64).
-> The backend's full test suite is verified to pass natively on aarch64.
+> **Termux / proot-distro (Android arm64):** Docker cannot run in this environment. Use native PostgreSQL/Redis instead; see [the native setup notes](docs/END_USER_INSTALL.md#termux--proot-distro-android-arm64).
 
-### One-Command Setup
+### Bootstrap the development environment
+
 ```bash
 git clone https://github.com/nyeinpyaesone-ui/ERP.git
 cd ERP
-./scripts/setup.sh        # Install dependencies
-docker compose up -d      # Start services
+./scripts/setup.sh
 ```
 
-### Development
+The script installs backend development requirements and the frontend's locked npm dependencies. It creates root `.env` for Docker Compose and `backend/.env` for a locally run API. Existing non-placeholder settings are preserved; missing/template secrets are generated. It does not start services.
+
+### Start the development stack
+
+On a Docker-capable host, start only the database and cache containers:
+
 ```bash
-# Terminal 1 — Backend
-cd backend && source venv/bin/activate && uvicorn app.main:app --reload
-
-# Terminal 2 — Frontend
-cd backend/frontend-react && npm run dev
-
-# Terminal 3 — Mobile
-cd mobile && npx expo start
+docker compose up -d postgres redis
 ```
+
+Then run the API and web app in separate terminals:
+
+```bash
+# Terminal 1 — Backend API
+cd backend
+. venv/bin/activate
+uvicorn app.main:app --reload
+
+# Terminal 2 — Web frontend
+cd backend/frontend-react
+npm run dev
+```
+
+- Web app: http://localhost:3000
+- API: http://localhost:8000
+- API docs: http://localhost:8000/docs
+
+The backend test suite and frontend unit tests can run without starting PostgreSQL/Redis or the API:
+
+```bash
+make test
+```
+
+The Expo mobile directory is not part of the verified backend/web bootstrap and is not installed by `scripts/setup.sh`.
 
 ## 📦 Architecture
 
@@ -105,7 +125,7 @@ cd mobile && npx expo start
 ### Development
 | Document | Description |
 |----------|-------------|
-| [docs/ONBOARDING.md](docs/ONBOARDING.md) | 30-minute developer onboarding |
+| [docs/ONBOARDING.md](docs/ONBOARDING.md) | Developer onboarding |
 | [docs/API_SUMMARY.md](docs/API_SUMMARY.md) | API endpoints and authentication |
 | [docs/DATABASE_MIGRATIONS.md](docs/DATABASE_MIGRATIONS.md) | Alembic migration guide |
 | [docs/TESTING.md](docs/TESTING.md) | Testing strategy guide |
@@ -129,9 +149,10 @@ cd mobile && npx expo start
 ./scripts/gh-manager.sh tag v1.1.0 # Create release
 
 # Development
-make dev        # Start dev environment
-make test       # Run tests
-make push       # Quick push to GitHub
+make dev        # Start database/cache containers and print local app commands
+make test       # Run backend pytest + frontend Vitest
+make lint       # Run backend and frontend linters
+make guard      # Run repository guard checks
 make clean      # Clean build artifacts
 ```
 
@@ -153,10 +174,8 @@ make clean      # Clean build artifacts
 
 ## 📊 Monitoring
 
-- Prometheus metrics at `/metrics`
-- Health checks at `/health`, `/health/db`, `/health/redis`
-- Structured logging with correlation IDs
-- Sentry error tracking integration
+- Health checks are exposed by the API; see [docs/API_SUMMARY.md](docs/API_SUMMARY.md) for the current routes.
+- Structured logging with correlation IDs.
 
 ## 🤝 Contributing
 

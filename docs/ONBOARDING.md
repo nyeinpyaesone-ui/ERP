@@ -1,188 +1,134 @@
 # Developer Onboarding Guide
 
-Welcome to the ERP SOLUTION! This guide will get you productive in under 30 minutes.
+This guide covers the verified local backend and web development workflow.
 
-## Day 1: Setup (15 minutes)
+## Prerequisites
 
-### 1. Clone and Install
+- Python 3.11+
+- Node.js 20+ and npm
+- Git
+- Docker Engine + Docker Compose v2 for containerized PostgreSQL and Redis, **or** native PostgreSQL/Redis installations
+
+> Termux/proot-distro on Android arm64 cannot run Docker. Use native PostgreSQL/Redis and follow [the platform notes](END_USER_INSTALL.md#termux--proot-distro-android-arm64).
+
+## 1. Clone and bootstrap
+
 ```bash
 git clone https://github.com/nyeinpyaesone-ui/ERP.git
 cd ERP
 ./scripts/setup.sh
 ```
 
-### 2. Start Infrastructure
+The bootstrap script:
+
+- Creates root `.env` for Docker Compose and `backend/.env` for a locally run API. Existing non-placeholder settings are preserved; missing/template values are filled.
+- Generates a random development `SECRET_KEY` and database password when creating new environment files.
+- Installs Python dependencies from `backend/requirements-dev.txt`.
+- Installs the frontend exactly from `backend/frontend-react/package-lock.json` using `npm ci`.
+- Does not start containers, run migrations, or install the unverified mobile app.
+
+Keep `SECRET_KEY` identical in root `.env` and `backend/.env`. Their database and Redis URLs intentionally differ: root Compose configuration uses the service names `postgres` and `redis`, while the locally run backend uses `localhost`.
+
+## 2. Start PostgreSQL and Redis
+
+On a Docker-capable host:
+
 ```bash
-docker compose up -d postgres redis ollama
+docker compose up -d postgres redis
 ```
 
-### 3. Verify Setup
+The root `.env` is used for Compose interpolation. The backend's `backend/.env` uses localhost addresses so a locally running API can connect to the published ports.
+
+On a host without Docker, install and start PostgreSQL and Redis natively, then confirm the connection settings in `backend/.env`. Do not run `docker compose` in Termux/proot-distro.
+
+## 3. Run the backend and frontend
+
+Backend terminal:
+
 ```bash
-./scripts/gh-manager.sh verify
+cd backend
+. venv/bin/activate
+uvicorn app.main:app --reload
 ```
 
-## Day 1: First Contribution (15 minutes)
+Frontend terminal:
 
-### 1. Create a Branch
 ```bash
-git checkout -b feature/your-first-feature
+cd backend/frontend-react
+npm run dev
 ```
 
-### 2. Make a Change
-Edit any file (e.g., add a comment to `backend/app/main.py`)
+Open:
 
-### 3. Commit
+- Web app: http://localhost:3000
+- API: http://localhost:8000
+- Swagger UI: http://localhost:8000/docs
+
+The frontend is the Vite/React app in `backend/frontend-react`. There is no supported top-level `frontend/` app.
+
+## 4. Validate changes
+
 ```bash
-git add .
-git commit -m "feat: add my first contribution"
+# Backend + frontend tests
+make test
+
+# Linters
+make lint
+
+# Repository guard
+make guard
 ```
 
-### 4. Push and PR
-```bash
-git push origin feature/your-first-feature
-# Open PR on GitHub
-```
+Backend tests use SQLite in-memory fixtures/mocks and frontend Vitest tests do not require the API to be running. Runtime routes that use PostgreSQL or Redis require those services to be available.
 
-## Project Structure Deep Dive
+## Project layout
 
 ```
 ERP/
-├── backend/              # Python FastAPI API
-│   ├── app/
-│   │   ├── models.py     # SQLAlchemy models
-│   │   ├── schemas.py    # Pydantic schemas
-│   │   ├── routers/      # API endpoints
-│   │   ├── services/     # Business logic
-│   │   └── ai/           # AI/ML features
-│   ├── alembic/          # Database migrations
-│   └── tests/            # Pytest tests
-│
-├── frontend/             # React web app
-│   ├── src/
-│   │   ├── components/   # Reusable UI
-│   │   ├── pages/        # Screen pages
-│   │   ├── hooks/        # Custom hooks
-│   │   └── modules/      # ERP modules
-│   │       ├── bi-dashboard/
-│   │       ├── pos/
-│   │       ├── mrp/
-│   │       └── ecommerce/
-│   └── public/
-│
-├── mobile/               # React Native app
-│   ├── src/
-│   │   ├── screens/      # App screens
-│   │   ├── components/   # Mobile UI
-│   │   └── navigation/   # Navigation
-│   └── assets/
-│
-├── infra/                # Kubernetes & Docker
-│   └── k8s/              # K8s manifests
-│
-├── docs/                 # Documentation
-│   ├── PRODUCTION_DEPLOYMENT.md
-│   ├── API_SUMMARY.md
-│   ├── GITHUB_SECRETS.md
-│   ├── TESTING.md
-│   ├── DATABASE_MIGRATIONS.md
-│   ├── TROUBLESHOOTING.md
-│   ├── FAQ.md
-│   └── ARCHITECTURE_DECISIONS.md
-│
-├── scripts/              # Management tools
-│   ├── gh-manager.sh     # GitHub manager
-│   ├── setup.sh          # Environment setup
-│   └── verify-push.sh    # Verification
-│
-├── .github/              # GitHub config
-│   ├── workflows/          # CI/CD
-│   ├── ISSUE_TEMPLATE/     # Issue templates
-│   └── PULL_REQUEST_TEMPLATE.md
-│
-├── docker-compose.yml    # Full stack
-├── Makefile              # Common commands
-├── README.md             # Main docs
-├── CONTRIBUTING.md       # Team workflow
-├── CHANGELOG.md          # Version history
-├── CODE_OF_CONDUCT.md    # Community standards
-├── SECURITY.md           # Security policy
-├── ROADMAP.md            # Future plans
-├── LICENSE               # MIT License
-└── .env.example          # Config template
+├── backend/
+│   ├── app/                  # FastAPI application, routers, services, tests
+│   ├── alembic/              # Database migrations
+│   ├── requirements.txt
+│   ├── requirements-dev.txt
+│   └── frontend-react/       # Canonical Vite/React frontend
+├── mobile/                   # Expo app; currently unverified and not in CI
+├── docs/                     # Developer and operations documentation
+├── infra/k8s/                # Kustomize base and overlays
+├── scripts/                  # Setup, verification, deployment utilities
+├── docker-compose.yml        # Root development Compose stack
+├── Makefile
+├── .env.example
+└── AGENTS.md                 # Repository-specific engineering instructions
 ```
 
-## Development Workflow
-
-### Daily Workflow
-```bash
-# 1. Sync with main
-git checkout main
-git pull origin main
-
-# 2. Create feature branch
-git checkout -b feature/my-feature
-
-# 3. Develop and test
-make dev        # Start services
-make test       # Run tests
-
-# 4. Commit and push
-git add .
-git commit -m "feat: my feature"
-git push origin feature/my-feature
-
-# 5. Open PR on GitHub
-```
-
-### Code Review Checklist
-- [ ] Code follows style guide (PEP 8, TypeScript strict)
-- [ ] Tests added/updated
-- [ ] Documentation updated
-- [ ] No console.log or print statements
-- [ ] Error handling implemented
-- [ ] Security considerations addressed
-
-## Key Commands
-
-| Command | Purpose |
-|---------|---------|
-| `make dev` | Start development environment |
-| `make test` | Run all tests |
-| `make build` | Build production images |
-| `make push` | Quick push to GitHub |
-| `make clean` | Clean build artifacts |
-| `./scripts/gh-manager.sh status` | Show repo status |
-| `./scripts/gh-manager.sh verify` | Full verification |
-| `./scripts/gh-manager.sh log` | Show commit history |
-
-## Technology Stack
+## Technology baseline
 
 | Layer | Technology |
-|-------|------------|
-| Backend API | Python 3.11, FastAPI, SQLAlchemy |
-| Frontend | React 18, TypeScript, Vite, Tailwind |
-| Mobile | React Native, Expo |
+|---|---|
+| Backend API | Python 3.11+, FastAPI, SQLAlchemy |
+| Web frontend | React 18, Vite 6, JSX |
+| Mobile | Expo (not part of the verified bootstrap) |
 | Database | PostgreSQL 15 |
 | Cache | Redis 7 |
-| AI/ML | Ollama, OpenAI API |
-| DevOps | Docker, Kubernetes, GitHub Actions |
-| Testing | Pytest, Jest, Playwright |
+| AI runtime | Ollama (optional for core API/web startup) |
+| Tests | Pytest, Vitest |
+| Quality | Ruff, Black, ESLint |
 
-## Getting Help
+## Daily workflow
 
-1. **Documentation**: Check `docs/` directory
-2. **FAQ**: See `docs/FAQ.md`
-3. **Troubleshooting**: See `docs/TROUBLESHOOTING.md`
-4. **GitHub Issues**: https://github.com/nyeinpyaesone-ui/ERP/issues
-5. **Team Chat**: [Your team chat link]
-6. **Email**: nyeinpyaesone273@gmail.com
+```bash
+git checkout main
+git pull --ff-only origin main
+git checkout -b feature/your-change
 
-## First Week Goals
+# Edit and validate
+make test
+make lint
+make guard
 
-- [ ] Complete setup and verify all services run
-- [ ] Make first contribution (documentation fix counts!)
-- [ ] Review `docs/ARCHITECTURE_DECISIONS.md`
-- [ ] Attend team standup
-- [ ] Pick up first real task from backlog
+git add <changed-files>
+git commit -m "fix: describe the change"
+git push -u origin feature/your-change
+```
 
-Welcome aboard! 🚀
+See [CONTRIBUTING.md](../CONTRIBUTING.md) for the review and contribution process.
