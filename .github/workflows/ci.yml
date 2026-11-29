@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main]
+    branches: [main, fix/ci-validation-final]
   merge_group:
     types: [checks_requested]
 
