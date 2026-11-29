@@ -16,7 +16,7 @@ ok()   { printf '\033[0;32m[✓]\033[0m %s\n' "$1"; }
 warn() { printf '\033[1;33m[!]\033[0m %s\n' "$1"; }
 die()  { printf '\033[0;31m[✗]\033[0m %s\n' "$1" >&2; exit 1; }
 
-for cmd in python3 node npm openssl; do
+for cmd in python3 node npm; do
   command -v "$cmd" >/dev/null 2>&1 || die "Required command not found: $cmd"
 done
 
@@ -125,7 +125,10 @@ if not root_env.exists():
     render_env(template, root_env, root_values)
     print("Created .env (Docker Compose service addresses).")
 else:
-    print("Kept existing .env unchanged.")
+    # Preserve configured values, but replace known template placeholders and
+    # correct localhost URLs that cannot resolve from inside Compose containers.
+    render_env(root_env, root_env, root_values)
+    print("Preserved configured .env values and filled missing/template settings.")
 
 if not backend_env.exists():
     backend_values = dict(root_values)
