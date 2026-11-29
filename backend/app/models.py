@@ -975,7 +975,9 @@ class PurchaseOrder(Base):
     actual_delivery_date = Column(Date, nullable=True)
     shipping_address = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
-    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+    updated_at = Column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
 
     tenant = relationship("Tenant", back_populates="purchase_orders")
     vendor = relationship("Vendor", back_populates="purchase_orders")
