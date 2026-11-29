@@ -124,7 +124,8 @@ def create_purchase_order(
         raise HTTPException(
             status_code=409,
             detail=(
-                "Product links are unavailable until product tenant ownership is enforced"
+                "Product links are unavailable until product tenant ownership "
+                "is enforced"
             ),
         )
 
