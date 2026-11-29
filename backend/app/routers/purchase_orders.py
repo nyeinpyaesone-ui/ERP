@@ -106,17 +106,27 @@ def create_purchase_order(
     current_user: User = Depends(get_current_user),
 ):
     tenant_id = require_tenant_id(current_user)
-    tenant = db.query(Tenant).filter(
-        Tenant.id == tenant_id, Tenant.is_active.is_(True), Tenant.deleted_at.is_(None)
-    ).first()
+    tenant = (
+        db.query(Tenant)
+        .filter(
+            Tenant.id == tenant_id,
+            Tenant.is_active.is_(True),
+            Tenant.deleted_at.is_(None),
+        )
+        .first()
+    )
     if tenant is None:
         raise HTTPException(status_code=403, detail="Tenant is inactive or unavailable")
 
-    vendor = db.query(Vendor).filter(
-        Vendor.id == po_data.vendor_id,
-        Vendor.tenant_id == tenant_id,
-        Vendor.is_active.is_(True),
-    ).first()
+    vendor = (
+        db.query(Vendor)
+        .filter(
+            Vendor.id == po_data.vendor_id,
+            Vendor.tenant_id == tenant_id,
+            Vendor.is_active.is_(True),
+        )
+        .first()
+    )
     if vendor is None:
         raise HTTPException(status_code=404, detail="Vendor not found")
 
@@ -190,9 +200,11 @@ def get_purchase_order(
     current_user: User = Depends(get_current_user),
 ):
     tenant_id = require_tenant_id(current_user)
-    po = db.query(PurchaseOrder).filter(
-        PurchaseOrder.id == po_id, PurchaseOrder.tenant_id == tenant_id
-    ).first()
+    po = (
+        db.query(PurchaseOrder)
+        .filter(PurchaseOrder.id == po_id, PurchaseOrder.tenant_id == tenant_id)
+        .first()
+    )
     if po is None:
         raise HTTPException(status_code=404, detail="Purchase order not found")
     return {
@@ -215,9 +227,12 @@ def approve_purchase_order(
     current_user: User = Depends(require_admin),
 ):
     tenant_id = require_tenant_id(current_user)
-    po = db.query(PurchaseOrder).filter(
-        PurchaseOrder.id == po_id, PurchaseOrder.tenant_id == tenant_id
-    ).with_for_update().first()
+    po = (
+        db.query(PurchaseOrder)
+        .filter(PurchaseOrder.id == po_id, PurchaseOrder.tenant_id == tenant_id)
+        .with_for_update()
+        .first()
+    )
     if po is None:
         raise HTTPException(status_code=404, detail="Purchase order not found")
     if not check_segregation_of_duties(po.requester_id, current_user.id):
@@ -238,9 +253,7 @@ def approve_purchase_order(
                 level=po.approval_level,
                 status="approved" if approval_data.approved else "rejected",
                 comments=approval_data.comments,
-                approved_at=(
-                    datetime.now(UTC) if approval_data.approved else None
-                ),
+                approved_at=(datetime.now(UTC) if approval_data.approved else None),
             )
         )
         if not approval_data.approved:
@@ -282,10 +295,7 @@ def list_purchase_orders(
     if status_filter:
         query = query.filter(PurchaseOrder.status == status_filter)
     orders = (
-        query.order_by(PurchaseOrder.created_at.desc())
-        .offset(skip)
-        .limit(limit)
-        .all()
+        query.order_by(PurchaseOrder.created_at.desc()).offset(skip).limit(limit).all()
     )
     return [
         {
