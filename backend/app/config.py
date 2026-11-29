@@ -12,6 +12,10 @@ class Settings(BaseSettings):
     DEBUG: bool = False
     ENVIRONMENT: Literal["dev", "test", "prod"] = "dev"
 
+    # Production remains fail-closed until every business-data query is tenant
+    # scoped and the cross-tenant isolation suite has passed.
+    TENANT_ISOLATION_READY: bool = False
+
     # Database
     DATABASE_URL: str = "postgresql://erp_user:erp_password@localhost:5432/erp_db"
 
@@ -89,6 +93,10 @@ class Settings(BaseSettings):
     def _fail_closed_in_prod(self) -> "Settings":
         """Prod must boot with real secrets — refuse the well-known defaults."""
         if self.ENVIRONMENT == "prod":
+            if not self.TENANT_ISOLATION_READY:
+                raise ValueError(
+                    "Production startup is blocked until global tenant isolation is implemented and verified"
+                )
             placeholder = "your-super-secret-key-change-in-production"
             if self.SECRET_KEY.get_secret_value() == placeholder:
                 raise ValueError(
