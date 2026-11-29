@@ -902,6 +902,7 @@ class AIPromptTemplate(Base):
 # models are intentionally explicit: tenant ownership must be represented in
 # the database, not inferred from request headers.
 
+
 class Tenant(Base):
     __tablename__ = "tenants"
 
