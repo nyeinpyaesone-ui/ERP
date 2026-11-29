@@ -5,7 +5,7 @@ Every operation derives tenant ownership from the authenticated database user;
 request headers are never treated as proof of tenant membership.
 """
 
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from uuid import uuid4
 
@@ -239,7 +239,7 @@ def approve_purchase_order(
                 status="approved" if approval_data.approved else "rejected",
                 comments=approval_data.comments,
                 approved_at=(
-                    datetime.now(timezone.utc) if approval_data.approved else None
+                    datetime.now(UTC) if approval_data.approved else None
                 ),
             )
         )
