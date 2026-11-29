@@ -1,0 +1,104 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Backend, frontend and container validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch exact source revision
+        run: |
+          set -euo pipefail
+          git init "$GITHUB_WORKSPACE"
+          git -C "$GITHUB_WORKSPACE" remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git -C "$GITHUB_WORKSPACE" fetch --depth=1 origin "$GITHUB_REF"
+          git -C "$GITHUB_WORKSPACE" checkout --detach FETCH_HEAD
+
+      - name: Select Python 3.11
+        run: |
+          set -euo pipefail
+          python_home="$(find "$RUNNER_TOOL_CACHE/Python" -mindepth 1 -maxdepth 1 -type d -name '3.11*' | sort -V | tail -n1)"
+          test -n "$python_home"
+          test -x "$python_home/x64/bin/python"
+          echo "$python_home/x64/bin" >> "$GITHUB_PATH"
+          echo "PYTHON_BIN=$python_home/x64/bin/python" >> "$GITHUB_ENV"
+
+      - name: Install backend dependencies and quality tools
+        run: |
+          set -euo pipefail
+          cd backend
+          "$PYTHON_BIN" -m pip install --upgrade pip
+          "$PYTHON_BIN" -m pip install -r requirements-dev.txt
+          ruff check .
+          black --check --diff .
+
+      - name: Start PostgreSQL 15
+        run: |
+          set -euo pipefail
+          docker run --detach --name erp-postgres \
+            --publish 5432:5432 \
+            --env POSTGRES_USER=postgres \
+            --env POSTGRES_PASSWORD=postgres \
+            --env POSTGRES_DB=erp_test \
+            postgres:15
+          ready=0
+          for attempt in $(seq 1 60); do
+            if docker exec erp-postgres pg_isready -U postgres -d erp_test; then
+              ready=1
+              break
+            fi
+            sleep 2
+          done
+          if [ "$ready" -ne 1 ]; then
+            docker logs erp-postgres
+            exit 1
+          fi
+
+      - name: Run PostgreSQL migrations and backend tests
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/erp_test
+          ENVIRONMENT: test
+        run: |
+          set -euo pipefail
+          cd backend
+          alembic upgrade head
+          "$PYTHON_BIN" -m pytest app/tests ../tests/backend -v --cov=app --cov-report=xml
+
+      - name: Select Node.js 22
+        run: |
+          set -euo pipefail
+          node_home="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n1)"
+          test -n "$node_home"
+          test -x "$node_home/x64/bin/node"
+          echo "$node_home/x64/bin" >> "$GITHUB_PATH"
+
+      - name: Run frontend lint, tests and production build
+        run: |
+          set -euo pipefail
+          cd backend/frontend-react
+          npm ci
+          npm run lint
+          npm test
+          npm run build
+
+      - name: Build and validate backend image
+        run: |
+          set -euo pipefail
+          docker build --pull --tag erp-backend:ci ./backend
+          docker image inspect erp-backend:ci >/dev/null
+          docker run --rm --entrypoint python erp-backend:ci --version
+
+      - name: Build and validate frontend image
+        run: |
+          set -euo pipefail
+          docker build --pull --tag erp-frontend:ci ./backend/frontend-react
+          docker image inspect erp-frontend:ci >/dev/null
+          docker run --rm --entrypoint nginx erp-frontend:ci -t

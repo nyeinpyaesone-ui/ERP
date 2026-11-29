@@ -78,7 +78,7 @@ def test_active_account_logs_in(
         "refresh_token": "synthetic-refresh",
         "user": user,
     }
-    token.assert_called_once_with({"sub": "9", "role": "user"})
+    token.assert_called_once_with({"sub": "9", "role": "user", "tenant_id": None})
     refresh.assert_called_once_with(9)
     assert user.last_login is not None
 

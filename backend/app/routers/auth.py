@@ -88,7 +88,9 @@ def login(
     user.last_login = datetime.now(UTC)
     db.commit()
 
-    token = create_access_token({"sub": str(user.id), "role": user.role})
+    token = create_access_token(
+        {"sub": str(user.id), "role": user.role, "tenant_id": user.tenant_id}
+    )
     refresh = create_refresh_token(user.id)
     log_activity(
         db, user_id=user.id, action="user_login", entity_type="user", entity_id=user.id
@@ -123,7 +125,9 @@ def refresh_tokens(body: TokenRefreshRequest, db: Session = Depends(get_db)):
         token_store.revoke(jti, ttl)
 
     return {
-        "access_token": create_access_token({"sub": str(user.id), "role": user.role}),
+        "access_token": create_access_token(
+            {"sub": str(user.id), "role": user.role, "tenant_id": user.tenant_id}
+        ),
         "token_type": "bearer",
         "refresh_token": create_refresh_token(user.id),
         "user": user,
