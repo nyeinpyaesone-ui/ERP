@@ -92,10 +92,16 @@ async def get_current_user(
     # Tenant identity is bound to the signed token and rechecked against the
     # database on every request, so changing a user's tenant invalidates old tokens.
     if "tenant_id" not in payload or payload["tenant_id"] != user.tenant_id:
-        raise HTTPException(status_code=401, detail="Token tenant context is invalid; sign in again")
+        raise HTTPException(
+            status_code=401,
+            detail="Token tenant context is invalid; sign in again",
+        )
     request_tenant_id = getattr(request.state, "tenant_id", None)
     if request_tenant_id is not None and request_tenant_id != user.tenant_id:
-        raise HTTPException(status_code=403, detail="Tenant context does not match authenticated user")
+        raise HTTPException(
+            status_code=403,
+            detail="Tenant context does not match authenticated user",
+        )
     return user
 
 
