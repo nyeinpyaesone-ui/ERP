@@ -248,7 +248,7 @@ def approve_purchase_order(
         elif po.approval_level <= 1:
             po.status = "approved"
             po.approver_id = current_user.id
-            po.approved_at = datetime.now(timezone.utc)
+            po.approved_at = datetime.now(UTC)
         else:
             po.approval_level -= 1
             po.status = "pending_approval"
