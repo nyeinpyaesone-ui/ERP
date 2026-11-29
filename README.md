@@ -48,7 +48,7 @@ cd ERP
 ./scripts/setup.sh
 ```
 
-The script installs backend development requirements and the frontend's locked npm dependencies. It creates root `.env` for Docker Compose and `backend/.env` for a locally run API. It preserves existing environment files and does not start services.
+The script installs backend development requirements and the frontend's locked npm dependencies. It creates root `.env` for Docker Compose and `backend/.env` for a locally run API. Existing non-placeholder settings are preserved; missing/template secrets are generated. It does not start services.
 
 ### Start the development stack
 
