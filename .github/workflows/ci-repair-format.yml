@@ -33,8 +33,24 @@ jobs:
           set -euo pipefail
           cd backend
           pip install -r requirements-dev.txt
-          ruff check --fix .
-          black .
+          ruff check --fix --unsafe-fixes .
+          python - <<'PY'
+          from pathlib import Path
+          path = Path("app/middleware/tenancy.py")
+          source = path.read_text()
+          old = '                detail="Failed to establish tenant context"\\n            )\\n'
+          new = '                detail="Failed to establish tenant context"\\n            ) from e\\n'
+          if old not in source:
+              raise SystemExit("Expected tenancy exception block was not found")
+          path.write_text(source.replace(old, new, 1))
+          PY
+          black \
+            alembic/pre_checks/check_database.py \
+            alembic/versions/005_add_tenancy_support.py \
+            app/middleware/tenancy.py \
+            app/routers/purchase_orders.py \
+            app/services/__init__.py \
+            app/services/transaction_service.py
           ruff check .
           black --check .
 
