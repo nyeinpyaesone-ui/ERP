@@ -106,7 +106,9 @@ async def require_admin(current_user: User = Depends(get_current_user)) -> User:
 
 
 async def get_current_user_optional(
-    token: str | None = Depends(oauth2_scheme), db: Session = Depends(get_db)
+    request: Request,
+    token: str | None = Depends(oauth2_scheme),
+    db: Session = Depends(get_db),
 ) -> User | None:
     if not token:
         return None
@@ -120,7 +122,16 @@ async def get_current_user_optional(
             .filter(User.id == int(user_id), User.is_active.is_(True))
             .first()
         )
-        if user is None or "tenant_id" not in payload or payload["tenant_id"] != user.tenant_id:
+        request_tenant_id = getattr(request.state, "tenant_id", None)
+        if (
+            user is None
+            or "tenant_id" not in payload
+            or payload["tenant_id"] != user.tenant_id
+            or (
+                request_tenant_id is not None
+                and request_tenant_id != user.tenant_id
+            )
+        ):
             return None
         return user
     except Exception:
