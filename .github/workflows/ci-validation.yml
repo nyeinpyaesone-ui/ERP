@@ -70,7 +70,7 @@ jobs:
           set -euo pipefail
           cd backend
           alembic upgrade head
-          "$PYTHON_BIN" -m pytest ../tests/backend -v --cov=app --cov-report=xml
+          "$PYTHON_BIN" -m pytest app/tests ../tests/backend -v --cov=app --cov-report=xml
 
       - name: Select Node.js 22
         run: |
