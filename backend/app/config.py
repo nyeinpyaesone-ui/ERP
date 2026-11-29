@@ -5,7 +5,6 @@ from typing import Literal
 from pydantic import SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings
 
-
 # Deliberately false until every business-data model/query is tenant-scoped and
 # cross-tenant integration tests are merged. An environment variable alone
 # must never be able to declare the application production-safe.
