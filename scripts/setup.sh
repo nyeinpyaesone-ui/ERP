@@ -102,7 +102,7 @@ else:
     # A root Compose environment must address services by their Compose names.
     db_url = root_values.get("DATABASE_URL", "")
     parts = urlsplit(db_url) if db_url else None
-    if not db_url or "CHANGE_ME" in db_url or parts.hostname in {"localhost", "127.0.0.1"}:
+    if not db_url or "CHANGE_ME" in db_url or parts.hostname in {"localhost", "127.0.0.1", "postgres"}:
         root_values["DATABASE_URL"] = (
             f"postgresql://{quote_plus(user)}:{quote_plus(password)}@postgres:5432/{quote_plus(database)}"
         )
@@ -157,7 +157,7 @@ else:
 
     # Local API processes use localhost, not Compose's internal DNS names.
     backend_db_url = backend_values.get("DATABASE_URL", "")
-    if not backend_db_url or "CHANGE_ME" in backend_db_url or urlsplit(backend_db_url).hostname == "postgres":
+    if not backend_db_url or "CHANGE_ME" in backend_db_url or urlsplit(backend_db_url).hostname in {"localhost", "127.0.0.1", "postgres"}:
         compose_parts = urlsplit(root_values.get("DATABASE_URL", ""))
         if compose_parts.hostname == "postgres":
             auth = compose_parts.netloc.rsplit("@", 1)[0] + "@" if "@" in compose_parts.netloc else ""
