@@ -3,24 +3,120 @@ name: CI
 on:
   pull_request:
     branches: [main]
+  push:
+    branches: [main]
 
 permissions:
   contents: read
 
 jobs:
-  smoke:
+  backend:
+    name: PostgreSQL migrations, backend tests and backend image
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
-      - name: Checkout source without third-party actions
+      - name: Fetch exact PR or branch source
         run: |
           set -euo pipefail
           git init "$GITHUB_WORKSPACE"
           git -C "$GITHUB_WORKSPACE" remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
           git -C "$GITHUB_WORKSPACE" fetch --depth=1 origin "$GITHUB_REF"
           git -C "$GITHUB_WORKSPACE" checkout --detach FETCH_HEAD
-      - name: Verify runner toolchain
+      - name: Select Python 3.11 from hosted tool cache
         run: |
-          python3 --version
-          node --version
-          npm --version
-          docker --version
+          set -euo pipefail
+          python_home="$(find "$RUNNER_TOOL_CACHE/Python" -mindepth 1 -maxdepth 1 -type d -name '3.11*' | sort -V | tail -n1)"
+          if [ -z "$python_home" ] || [ ! -x "$python_home/x64/bin/python" ]; then
+            echo "::error::Python 3.11 is not available in the runner tool cache."
+            exit 1
+          fi
+          echo "$python_home/x64/bin" >> "$GITHUB_PATH"
+          echo "PYTHON_BIN=$python_home/x64/bin/python" >> "$GITHUB_ENV"
+      - name: Install backend dependencies
+        working-directory: backend
+        run: |
+          set -euo pipefail
+          "$PYTHON_BIN" -m pip install --upgrade pip
+          "$PYTHON_BIN" -m pip install -r requirements-dev.txt
+      - name: Ruff and Black
+        working-directory: backend
+        run: |
+          ruff check .
+          black --check .
+      - name: Start PostgreSQL 15
+        run: |
+          set -euo pipefail
+          docker run --detach --name erp-postgres \
+            --publish 5432:5432 \
+            --env POSTGRES_USER=postgres \
+            --env POSTGRES_PASSWORD=postgres \
+            --env POSTGRES_DB=erp_test \
+            postgres:15
+          ready=0
+          for attempt in $(seq 1 60); do
+            if docker exec erp-postgres pg_isready -U postgres -d erp_test; then
+              ready=1
+              break
+            fi
+            sleep 2
+          done
+          if [ "$ready" -ne 1 ]; then
+            docker logs erp-postgres
+            exit 1
+          fi
+      - name: Upgrade PostgreSQL schema
+        working-directory: backend
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/erp_test
+          ENVIRONMENT: test
+        run: alembic upgrade head
+      - name: Run backend tests
+        working-directory: backend
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/erp_test
+          ENVIRONMENT: test
+        run: "$PYTHON_BIN" -m pytest ../tests/backend -v --cov=app --cov-report=xml
+      - name: Build and inspect backend image
+        run: |
+          docker build --pull --tag erp-backend:ci ./backend
+          docker image inspect erp-backend:ci >/dev/null
+          docker run --rm --entrypoint python erp-backend:ci --version
+
+  frontend:
+    name: Frontend lint, tests, production build and image
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Fetch exact PR or branch source
+        run: |
+          set -euo pipefail
+          git init "$GITHUB_WORKSPACE"
+          git -C "$GITHUB_WORKSPACE" remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git -C "$GITHUB_WORKSPACE" fetch --depth=1 origin "$GITHUB_REF"
+          git -C "$GITHUB_WORKSPACE" checkout --detach FETCH_HEAD
+      - name: Select Node.js 22 from hosted tool cache
+        run: |
+          set -euo pipefail
+          node_home="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n1)"
+          if [ -z "$node_home" ] || [ ! -x "$node_home/x64/bin/node" ]; then
+            echo "::error::Node.js 22 is not available in the runner tool cache."
+            exit 1
+          fi
+          echo "$node_home/x64/bin" >> "$GITHUB_PATH"
+      - name: Install locked frontend dependencies
+        working-directory: backend/frontend-react
+        run: npm ci
+      - name: ESLint
+        working-directory: backend/frontend-react
+        run: npm run lint
+      - name: Frontend tests
+        working-directory: backend/frontend-react
+        run: npm test
+      - name: Production build
+        working-directory: backend/frontend-react
+        run: npm run build
+      - name: Build and inspect frontend image
+        run: |
+          docker build --pull --tag erp-frontend:ci ./backend/frontend-react
+          docker image inspect erp-frontend:ci >/dev/null
+          docker run --rm --entrypoint nginx erp-frontend:ci -t
