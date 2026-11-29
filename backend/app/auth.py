@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import jwt
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Request
 from fastapi.security import OAuth2PasswordBearer
 from passlib.context import CryptContext
 from sqlalchemy.orm import Session
@@ -78,7 +78,9 @@ def decode_token(token: str, expected_type: str | None = _ACCESS) -> dict:
 
 
 async def get_current_user(
-    token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)
+    request: Request,
+    token: str = Depends(oauth2_scheme),
+    db: Session = Depends(get_db),
 ) -> User:
     payload = decode_token(token)
     user_id = payload.get("sub")
@@ -91,6 +93,9 @@ async def get_current_user(
     # database on every request, so changing a user's tenant invalidates old tokens.
     if "tenant_id" not in payload or payload["tenant_id"] != user.tenant_id:
         raise HTTPException(status_code=401, detail="Token tenant context is invalid; sign in again")
+    request_tenant_id = getattr(request.state, "tenant_id", None)
+    if request_tenant_id is not None and request_tenant_id != user.tenant_id:
+        raise HTTPException(status_code=403, detail="Tenant context does not match authenticated user")
     return user
 
 
