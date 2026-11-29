@@ -133,10 +133,7 @@ async def get_current_user_optional(
             user is None
             or "tenant_id" not in payload
             or payload["tenant_id"] != user.tenant_id
-            or (
-                request_tenant_id is not None
-                and request_tenant_id != user.tenant_id
-            )
+            or (request_tenant_id is not None and request_tenant_id != user.tenant_id)
         ):
             return None
         return user
