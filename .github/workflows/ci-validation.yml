@@ -38,7 +38,7 @@ jobs:
           "$PYTHON_BIN" -m pip install --upgrade pip
           "$PYTHON_BIN" -m pip install -r requirements-dev.txt
           ruff check .
-          black --check .
+          black --check --diff .
 
       - name: Start PostgreSQL 15
         run: |
