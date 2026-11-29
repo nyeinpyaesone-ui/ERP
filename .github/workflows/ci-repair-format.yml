@@ -38,10 +38,14 @@ jobs:
           from pathlib import Path
           path = Path("app/middleware/tenancy.py")
           lines = path.read_text().splitlines()
-          index = lines.index('                detail="Failed to establish tenant context"')
-          if lines[index + 1].strip() != ")":
-              raise SystemExit("Expected tenancy exception closing line was not found")
-          lines[index + 1] += " from e"
+          for index, line in enumerate(lines):
+              if 'detail="Failed to establish tenant context"' in line:
+                  if lines[index + 1].strip() != ")":
+                      raise SystemExit("Expected tenancy exception closing line was not found")
+                  lines[index + 1] += " from e"
+                  break
+          else:
+              raise SystemExit("Expected tenancy exception detail was not found")
           path.write_text("\n".join(lines) + "\n")
           PY
           black \
