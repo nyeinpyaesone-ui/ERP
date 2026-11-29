@@ -87,6 +87,10 @@ async def get_current_user(
     user = db.query(User).filter(User.id == int(user_id)).first()
     if user is None or not user.is_active:
         raise HTTPException(status_code=401, detail="User not found or inactive")
+    # Tenant identity is bound to the signed token and rechecked against the
+    # database on every request, so changing a user's tenant invalidates old tokens.
+    if "tenant_id" not in payload or payload["tenant_id"] != user.tenant_id:
+        raise HTTPException(status_code=401, detail="Token tenant context is invalid; sign in again")
     return user
 
 
@@ -106,11 +110,14 @@ async def get_current_user_optional(
         user_id = payload.get("sub")
         if user_id is None:
             return None
-        return (
+        user = (
             db.query(User)
             .filter(User.id == int(user_id), User.is_active.is_(True))
             .first()
         )
+        if user is None or "tenant_id" not in payload or payload["tenant_id"] != user.tenant_id:
+            return None
+        return user
     except Exception:
         return None
 
