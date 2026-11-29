@@ -63,7 +63,7 @@ class TenancyMiddleware(BaseHTTPMiddleware):
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="Failed to establish tenant context"
-            )
+            ) from e
     
     async def validate_api_key(self, api_key: str) -> Optional[int]:
         """Validate API key and return tenant ID"""
