@@ -5,11 +5,6 @@ from typing import Literal
 from pydantic import SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings
 
-# Deliberately false until every business-data model/query is tenant-scoped and
-# cross-tenant integration tests are merged. An environment variable alone
-# must never be able to declare the application production-safe.
-GLOBAL_TENANT_ISOLATION_IMPLEMENTED = False
-
 
 class Settings(BaseSettings):
     APP_NAME: str = "ERP SOLUTION System"
@@ -123,6 +118,12 @@ class Settings(BaseSettings):
         if v <= 0:
             raise ValueError("ACCESS_TOKEN_EXPIRE_MINUTES must be positive")
         return v
+
+
+# Deliberately false until every business-data model/query is tenant-scoped and
+# cross-tenant integration tests are merged. An environment variable alone
+# must never be able to declare the application production-safe.
+GLOBAL_TENANT_ISOLATION_IMPLEMENTED = False
 
 
 @lru_cache
