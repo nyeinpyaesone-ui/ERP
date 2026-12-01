@@ -10,7 +10,13 @@ from contextvars import ContextVar
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, REGISTRY, generate_latest
+from prometheus_client import (
+    CONTENT_TYPE_LATEST,
+    Counter,
+    Histogram,
+    REGISTRY,
+    generate_latest,
+)
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import Response
@@ -54,7 +60,9 @@ def configure_observability_logging() -> None:
     logger = logging.getLogger("erp.access")
     logger.setLevel(logging.INFO)
     logger.propagate = False
-    if not any(getattr(handler, "_erp_json_handler", False) for handler in logger.handlers):
+    if not any(
+        getattr(handler, "_erp_json_handler", False) for handler in logger.handlers
+    ):
         handler = logging.StreamHandler()
         handler.setFormatter(_JsonFormatter())
         handler._erp_json_handler = True  # type: ignore[attr-defined]
