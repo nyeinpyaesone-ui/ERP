@@ -8,7 +8,15 @@ Go to **Settings → Secrets and variables → Actions**.
 
 ## 1. Secrets (Settings → Secrets → Actions)
 
-### Docker Hub — image push
+### GitHub Container Registry (GHCR) — signed build artifacts
+
+`.github/workflows/ghcr-publish.yml` runs only after the `CI` workflow succeeds for a push to `main` or a `v*` tag. It checks out the exact CI-tested commit, builds `linux/amd64` and `linux/arm64` backend/frontend images, publishes them to `ghcr.io/nyeinpyaesone-ui/`, and signs each immutable digest with keyless Sigstore/Cosign.
+
+No personal access token or repository secret is required: the job uses the short-lived `GITHUB_TOKEN` with `packages: write` and GitHub OIDC with `id-token: write`. Confirm the repository Actions setting permits the workflow to create packages. Package visibility is managed separately in GitHub Packages.
+
+This publication workflow does not deploy images and does not replace the Docker Hub images consumed by the current Compose blue-green deployment. Kubernetes manifests remain a separate, unqualified deployment path until their image names and runtime contract are reconciled.
+
+### Docker Hub — active Compose deployment image push
 
 | Secret | Used by | Notes |
 |--------|---------|-------|
