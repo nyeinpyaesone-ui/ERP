@@ -20,8 +20,8 @@ def test_request_id_is_returned_and_metrics_are_exposed():
 
 def test_invalid_request_id_is_replaced():
     app = create_app({"ENVIRONMENT": "test"}, mounts=[])
-    response = TestClient(app).get("/", headers={"X-Request-ID": "bad\nrequest-id"})
+    response = TestClient(app).get("/", headers={"X-Request-ID": "bad request id"})
 
     assert response.status_code == 200
-    assert response.headers["X-Request-ID"] != "bad\nrequest-id"
+    assert response.headers["X-Request-ID"] != "bad request id"
     assert len(response.headers["X-Request-ID"]) == 36
