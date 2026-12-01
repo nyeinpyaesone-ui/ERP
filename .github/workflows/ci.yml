@@ -37,8 +37,6 @@ concurrency:
 permissions:
   contents: read
   pull-requests: read
-  security-events: write
-  deployments: write
 
 jobs:
   secret-scan:
@@ -441,6 +439,9 @@ jobs:
       && needs.docker-frontend.result == 'success'
       && needs.config.result == 'success'
       && (github.event_name == 'pull_request' || github.event_name == 'merge_group' || needs.config.outputs.can_push == 'true')
+    permissions:
+      contents: read
+      security-events: write
     timeout-minutes: 30
     steps:
       - name: Checkout
@@ -555,6 +556,9 @@ jobs:
       && inputs.deploy_staging == true
       && needs.config.outputs.can_deploy_staging == 'true'
     environment: staging
+    permissions:
+      contents: read
+      deployments: write
     timeout-minutes: 30
     steps:
       - name: Checkout
@@ -687,6 +691,9 @@ jobs:
       && inputs.deploy_production == true
       && needs.config.outputs.can_deploy_production == 'true'
     environment: production
+    permissions:
+      contents: read
+      deployments: write
     timeout-minutes: 30
     steps:
       - name: Checkout
