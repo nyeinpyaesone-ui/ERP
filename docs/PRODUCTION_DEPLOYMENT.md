@@ -155,16 +155,15 @@ certbot --nginx -d yourdomain.com -d api.yourdomain.com
 - Redis: `GET /health/redis`
 
 ### Prometheus Metrics
-- Endpoint: `GET /metrics`
-- Metrics: request_count, request_duration, db_connections
+- Endpoint: `GET /metrics` (Prometheus text exposition)
+- Metrics: `erp_http_requests_total` and `erp_http_request_duration_seconds`
+- Labels use HTTP method, registered route template, and status code; raw URL paths and user identifiers are not metric labels.
+- The `/metrics` scrape itself is excluded from request counters.
 
-### Logging
-```python
-# Structured logging in production
-import structlog
-logger = structlog.get_logger()
-logger.info("user_login", user_id=123, ip="192.168.1.1")
-```
+### Structured Logging and Correlation
+- Each HTTP request emits one JSON access-log record to stdout.
+- Send a valid `X-Request-ID` header to propagate a correlation ID; otherwise the API generates a UUID.
+- The response includes the same `X-Request-ID` header. Logs include the route template, status code, duration, and correlation ID; request bodies and credentials are not logged.
 
 ## Backup Strategy
 

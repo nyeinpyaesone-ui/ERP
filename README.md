@@ -153,10 +153,9 @@ make clean      # Clean build artifacts
 
 ## 📊 Monitoring
 
-- Prometheus metrics at `/metrics`
-- Health checks at `/health`, `/health/db`, `/health/redis`
-- Structured logging with correlation IDs
-- Sentry error tracking integration
+- Prometheus HTTP request metrics at `/metrics` (`erp_http_requests_total` and request duration)
+- Health checks at `/health` and `/ready`
+- Structured JSON HTTP access logs with validated `X-Request-ID` correlation
 
 ## 🤝 Contributing
 

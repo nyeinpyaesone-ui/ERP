@@ -8,6 +8,11 @@ from fastapi.staticfiles import StaticFiles
 
 from app.config import Settings
 from app.config import settings as default_settings
+from app.middleware.observability import (
+    ObservabilityMiddleware,
+    configure_observability_logging,
+    prometheus_metrics,
+)
 from app.routers import (
     admin,
     ai,
@@ -86,23 +91,33 @@ def create_app(
     else:
         cfg = default_settings
 
+    configure_observability_logging()
     app = FastAPI(
         title=cfg.APP_NAME,
         description="Enterprise Resource Planning with AI-powered features",
         version=cfg.APP_VERSION,
         lifespan=lifespan,
     )
+    app.add_middleware(ObservabilityMiddleware)
 
     app.add_middleware(
         CORSMiddleware,
         allow_origins=cfg.cors_origins_list,
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-        allow_headers=["Authorization", "Content-Type"],
+        allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
+        expose_headers=["X-Request-ID"],
     )
 
     for router, prefix, tags in mounts if mounts is not None else ROUTER_MOUNTS:
         app.include_router(router, prefix=prefix, tags=tags)
+
+    app.add_api_route(
+        "/metrics",
+        prometheus_metrics,
+        methods=["GET"],
+        include_in_schema=False,
+    )
 
     # Opt-in runtime interception; a no-op unless JEV_INTERCEPT=1.
     from app.services.jev_intercept import install_interceptor

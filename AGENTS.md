@@ -76,7 +76,8 @@ Numbers above are the verified baseline (re-verified 2026-10-14). If a count or 
 
 ci.yml: Gitleaks → quality (Ruff + Black enforced, MyPy advisory) → tests → frontend build / image build → Trivy → gated deploy jobs.
 
-- config publishes independent outputs: can_push requires the DOCKER_USER repository variable plus both DOCKER_PAT_* secrets; can_deploy_staging and can_deploy_production additionally require their own SSH key, pinned known_hosts, host and user. Missing values cause a fail-closed skip.
+- Active Compose CI config publishes independent outputs: can_push requires the DOCKER_USER repository variable plus both DOCKER_PAT_* secrets; can_deploy_staging and can_deploy_production additionally require their own SSH key, pinned known_hosts, host and user. Missing values cause a fail-closed skip.
+- `.github/workflows/ghcr-publish.yml` is a separate artifact workflow: it publishes backend/frontend multi-arch images to GHCR only after successful `CI` push runs on `main` or `v*` tags, then keylessly signs immutable digests with Cosign. It uses `GITHUB_TOKEN` + OIDC and does not deploy or replace Docker Hub Compose images.
 - Neither a push to main nor a v* tag deploys automatically. Staging requires a manual CI dispatch on main with deploy_staging=true; production requires a manual CI dispatch on a v* tag with deploy_production=true. The staging and production GitHub Environments constrain refs.
 - Docker Compose requires an explicit DOCKER_USER; no personal-account fallback is permitted. The Kubernetes Kustomize tree is a separate, currently non-CI-integrated deployment scaffold using different GHCR image names.
 - Trivy consumes the first image-ref line from metadata-action; its SARIF findings are advisory unless the workflow policy changes.
