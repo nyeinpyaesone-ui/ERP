@@ -7,14 +7,14 @@ import logging
 import re
 import time
 from contextvars import ContextVar
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import uuid4
 
 from prometheus_client import (
     CONTENT_TYPE_LATEST,
+    REGISTRY,
     Counter,
     Histogram,
-    REGISTRY,
     generate_latest,
 )
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -41,7 +41,7 @@ class _JsonFormatter(logging.Formatter):
 
     def format(self, record: logging.LogRecord) -> str:
         payload: dict[str, object] = {
-            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "timestamp": datetime.now(UTC).isoformat(),
             "level": record.levelname.lower(),
             "logger": record.name,
             "message": record.getMessage(),
@@ -96,9 +96,7 @@ class ObservabilityMiddleware(BaseHTTPMiddleware):
             elapsed = time.perf_counter() - started
             # Do not let Prometheus scrapes inflate the application's request rate.
             if request.url.path != "/metrics":
-                HTTP_REQUESTS.labels(
-                    request.method, route, str(status_code)
-                ).inc()
+                HTTP_REQUESTS.labels(request.method, route, str(status_code)).inc()
                 HTTP_REQUEST_DURATION.labels(request.method, route).observe(elapsed)
             logging.getLogger("erp.access").info(
                 "http_request",
