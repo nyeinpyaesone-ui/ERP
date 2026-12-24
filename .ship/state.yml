@@ -25,6 +25,7 @@ context:
 # Structured phase-to-phase records (spec/handoff-schema.md). Commit these; packs are regenerable.
 handoffs:                   # orchestrator appends, e.g. { 3_build: ".ship/handoffs/3-build.yml" }
   2_spec: ".ship/handoffs/2-spec.yml"   # synthetic legacy predecessor (migrate) — review before trusting
+  3_build: ".ship/handoffs/3-build.yml"
 
 # Which ship templates/version this project was scaffolded from — for drift control.
 # baseline_dir is a per-file snapshot of what was scaffolded, so /ship-update can do a REAL
