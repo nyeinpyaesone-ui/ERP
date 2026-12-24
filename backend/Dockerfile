@@ -35,6 +35,10 @@ FROM python:3.11-slim AS runtime
 
 WORKDIR /app
 
+# Refresh the base interpreter tooling — the slim image ships pip/setuptools
+# builds whose vendored packages carry known advisories that Trivy flags.
+RUN pip install --no-cache-dir --upgrade pip setuptools wheel
+
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libpq5 postgresql-client redis-tools curl wget ca-certificates \
     && rm -rf /var/lib/apt/lists/* \

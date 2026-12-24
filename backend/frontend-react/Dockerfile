@@ -20,6 +20,8 @@ COPY . .
 RUN npm run build
 
 FROM nginx:alpine
+# Patch Alpine runtime packages (for example busybox) during image builds.
+RUN apk upgrade --no-cache
 COPY --from=builder /app/dist /usr/share/nginx/html
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 EXPOSE 80
