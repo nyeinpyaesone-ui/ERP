@@ -30,36 +30,17 @@ phase_inputs:
   sha256: f8c3d9e2e907d250955fe130947cf25bf34bd024c872f33e9e65d0d2134aca38
 state:
   current_phase: 3
-  commit_sha: 6329dcabaf1ee1083d174c6c0ee6132877a7b700
+  commit_sha: 7f6c4cc785fd39f85b05c3021146c2b160383fe1
   worktree_status: dirty
   is_git: true
 prior_handoff:
-  path: null
-  sha256: null
-  status: NEEDS_MIGRATION
-changed_files:
-- .pre-commit-config.yaml
-- CONSTITUTION.md
-- POSITIONING.md
-- progress.md
-file_hashes:
-  .pre-commit-config.yaml: 93900d5efcd2211daa8c1556d78a6aed4d3d50017b4d8f07c6c76d02ee57c17a
-  CONSTITUTION.md: f8c3d9e2e907d250955fe130947cf25bf34bd024c872f33e9e65d0d2134aca38
-  POSITIONING.md: d7c2fa32681e74ab0af175d562cf06cc8be889a790d62e3f936eb43c527af7b2
-  progress.md: 5581f4e979df71013f884df68b582750f7211f02f7bb0ed0d31151d57b107076
-repo_map:
-- file: .pre-commit-config.yaml
-  symbols: []
-  related_files: []
-- file: CONSTITUTION.md
-  symbols: []
-  related_files: []
-- file: POSITIONING.md
-  symbols: []
-  related_files: []
-- file: progress.md
-  symbols: []
-  related_files: []
+  phase: 2
+  path: .ship/handoffs/2-spec.yml
+  sha256: 2ffdf87feefdf5d5d938388bcc807989db4119b75a44516cbcba1ef689cd469b
+  status: legacy-inferred
+changed_files: []
+file_hashes: {}
+repo_map: []
 acceptance: []
 required_checks:
 - build
@@ -67,7 +48,7 @@ required_checks:
 - typecheck + lint
 - secret-scan
 context_policy:
-  estimated_tokens: 838
+  estimated_tokens: 681
   maximum_tokens: 2500
   token_method: chars/3.5 heuristic (no tokenizer dependency; conservative — over-counts vs real BPE)
   excluded_paths:

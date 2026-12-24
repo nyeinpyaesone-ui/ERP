@@ -21,9 +21,10 @@ last_completed_phase: null
 # are written by ship, not read by the scripts, which resolve packs/handoffs by path convention).
 context:
   policy: ".ship/context-policy.yml"   # per-project budget/excludes (optional; defaults apply)
-  last_pack: null                       # .ship/context/<run>/<phase>-<name>.yml built for the current phase
+  last_pack: ".ship/context/5750ab6f9a0a/3-build.yml"  # .ship/context/<run>/<phase>-<name>.yml built for the current phase
 # Structured phase-to-phase records (spec/handoff-schema.md). Commit these; packs are regenerable.
-handoffs: {}                # orchestrator appends, e.g. { 3_build: ".ship/handoffs/3-build.yml" }
+handoffs:                   # orchestrator appends, e.g. { 3_build: ".ship/handoffs/3-build.yml" }
+  2_spec: ".ship/handoffs/2-spec.yml"   # synthetic legacy predecessor (migrate) — review before trusting
 
 # Which ship templates/version this project was scaffolded from — for drift control.
 # baseline_dir is a per-file snapshot of what was scaffolded, so /ship-update can do a REAL
