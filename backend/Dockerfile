@@ -35,16 +35,15 @@ FROM python:3.11-slim AS runtime
 
 WORKDIR /app
 
-# Refresh the base interpreter tooling — the slim image ships pip/setuptools
-# builds whose vendored packages carry known advisories that Trivy flags.
-RUN pip install --no-cache-dir --upgrade pip setuptools wheel
-
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libpq5 postgresql-client redis-tools curl wget ca-certificates \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --create-home --shell /bin/bash app
 
 COPY --from=builder /install /usr/local
+# Refresh the base interpreter tooling after the prefix copy — earlier the
+# builder's older setuptools (70.3.0) overwrote the upgraded runtime copy.
+RUN pip install --no-cache-dir --upgrade pip setuptools wheel
 COPY --chown=app:app . .
 
 RUN chmod +x /app/entrypoint.sh \
