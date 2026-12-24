@@ -42,7 +42,7 @@ phases:
   0_idea:      { status: todo, gate_passed: false }
   1_research:  { status: todo, gate_passed: false, commit_sha: null, checked_at: null, judge: { score: null, threshold: 80 }, checks: { oss_verdict: null } }
   2_spec:      { status: todo, gate_passed: false, commit_sha: null, checked_at: null, judge: { score: null, threshold: 80 }, checks: { acceptance_machine_checkable: null } }
-  3_build:     { status: in_progress, gate_passed: false, commit_sha: null, checked_at: null, checks: { build: null, tests: null, lint: null, secret_scan: null, envs_wired: null } }
+  3_build:     { status: in_progress, gate_passed: false, commit_sha: null, checked_at: null, checks: { build: false, tests: false, lint: false, secret_scan: true, envs_wired: true } }
   # QA completes regardless of test results (a red test is a finding). execution_status: not_run|complete
   4_qa:        { status: todo, gate_passed: false, commit_sha: null, checked_at: null, judge: { score: null, threshold: 80 },
                  qa: { execution_status: not_run, panel_verified: null, findings_count: null } }
