@@ -8,7 +8,7 @@ mode: standard
 last_completed_phase: 3
 context:
   policy: .ship/context-policy.yml
-  last_pack: .ship/context/5750ab6f9a0a/3-build.yml
+  last_pack: .ship/context/5750ab6f9a0a/4-qa.yml
 handoffs:
   2_spec: .ship/handoffs/2-spec.yml
   3_build: .ship/handoffs/3-build.yml
