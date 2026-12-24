@@ -51,13 +51,9 @@ jobs:
 
       - name: Run Gitleaks
         uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
-        # v3.0.0 breaking change: PR scans refuse to run without an explicit
-        # token (push scans still pass without it) — this is what turned the
-        # Dependabot github-actions PR red while main stayed green.
+        # v3.0.0 requires an explicit token for pull-request scans.
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          args: "detect --verbose --no-banner --redact"
 
   config:
     name: Deploy Configuration
@@ -246,7 +242,7 @@ jobs:
       - name: Run backend tests
         run: |
           cd backend
-          DATABASE_URL=postgresql://postgres:postgres@localhost:5432/erp_test pytest --cov=app --cov-report=xml
+          DATABASE_URL=postgresql://postgres:postgres@localhost:5432/erp_test pytest --cov=app --cov-report=term-missing --cov-report=xml
 
       - name: Upload coverage
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
@@ -266,7 +262,7 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '20'
+          node-version: '24'
           cache: 'npm'
           cache-dependency-path: backend/frontend-react/package-lock.json
 

@@ -69,7 +69,7 @@ updates:
           - "patch"
 
   # ── Docker base images ─────────────────────────────────────────────────────
-  # Previously unmonitored: python:3.11-slim, node:20-alpine and
+  # Previously unmonitored: python:3.11-slim, node:24-alpine and
   # postgres:15-alpine could go months without a patch PR.
   - package-ecosystem: "docker"
     directory: "/backend"
