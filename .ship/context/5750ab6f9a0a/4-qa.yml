@@ -30,19 +30,106 @@ phase_inputs:
   sha256: f8c3d9e2e907d250955fe130947cf25bf34bd024c872f33e9e65d0d2134aca38
 state:
   current_phase: 4
-  commit_sha: 60f8d8b49a5c10259c79e935c6ab90847fb39450
-  worktree_status: clean
+  commit_sha: c5a19efca49ab1bb733ae2223466590a6b965905
+  worktree_status: dirty
   is_git: true
 prior_handoff:
   phase: 3
   path: .ship/handoffs/3-build.yml
   sha256: 1f6a2e1dba72f3509a2312d6e16777aef7d254fc2bb1d4d3b2b91c8bb84ac26d
 changed_files:
+- backend/Dockerfile
+- backend/frontend-react/Dockerfile
+- .github/dependabot.yml
+- .github/workflows/ci.yml
+- README.md
 - progress.md
+- backend/app/tests/unit/test_knowledge_service.py
+- backend/app/tests/unit/test_token_store.py
+- backend/frontend-react/src/App.test.jsx
+- backend/frontend-react/src/components/Layout.test.jsx
+- backend/frontend-react/src/contexts/AuthContext.test.jsx
+- backend/frontend-react/src/pages/Login.test.jsx
+- backend/frontend-react/vitest.config.ts
 file_hashes:
+  backend/Dockerfile: d11a76b9b83ceb19332bdf2c816ab3f14d568ceba46adff8a61f44b5629a4b86
+  backend/frontend-react/Dockerfile: 1294854570da4dd5d207cf212d77217d16d97054ea81344651d57b890e669d87
+  .github/dependabot.yml: c735ad68ccfd1e81fecfd7140190380ee9446a2f394b88007f09dc744d7f8188
+  .github/workflows/ci.yml: 6b64ffbc9de165d0d39deca49c21415ed000af3df16835048cf71a0935ee2ad1
+  README.md: 92cafed033ab522be2c40f2b44c278a2948f6e7702ad7cd699b44bc58f5cc25f
   progress.md: 04a377bb31cb9f5e3ffa721cdfeca9f6e5711a2b82efa27ae65ab27f6fe055e6
+  backend/app/tests/unit/test_knowledge_service.py: 95b6a18483d561175aa349b275a2b8e476a882cbba248b698ba106b78a6fe981
+  backend/app/tests/unit/test_token_store.py: 18fedb4f01a812fa5fffbbe6b23dfb8080ede5db9112a6955d69d9e7ad99d430
+  backend/frontend-react/src/App.test.jsx: 7bd3178bd5c05193a21fad02694038696995e68cd9edce71d5ec6f964816ae2e
+  backend/frontend-react/src/components/Layout.test.jsx: bd81eaab8f681b42c9bd9d86c75da99de1ba07a56e7de65bcc3a021dfb80913d
+  backend/frontend-react/src/contexts/AuthContext.test.jsx: c0ea53c7f3d974d033ce2dc3158e594f11260d7575a4e77621658aaf254db10d
+  backend/frontend-react/src/pages/Login.test.jsx: fb89258c2dd574c08c6c108fd67cc4a8ceaf66baa8c9cc53663f819c314608b1
+  backend/frontend-react/vitest.config.ts: 5eecb308fde8388867df77a3ea9b555e7baa5701791f86fc616af7a47a14a3f8
 repo_map:
+- file: backend/Dockerfile
+  symbols: []
+  related_files: []
+- file: backend/frontend-react/Dockerfile
+  symbols: []
+  related_files: []
+- file: .github/dependabot.yml
+  symbols: []
+  related_files: []
+- file: .github/workflows/ci.yml
+  symbols: []
+  related_files: []
+- file: README.md
+  symbols: []
+  related_files: []
 - file: progress.md
+  symbols: []
+  related_files: []
+- file: backend/app/tests/unit/test_knowledge_service.py
+  symbols:
+  - _result
+  - test_search_uses_embedding_and_applies_filters
+  - test_search_falls_back_to_text_and_filters_by_category
+  - test_get_article_returns_mapping_or_none
+  - test_get_by_category_returns_mappings
+  - test_get_learning_path_slices_from_requested_difficulty
+  related_files: []
+- file: backend/app/tests/unit/test_token_store.py
+  symbols:
+  - _reset_token_store
+  - test_revoke_rejects_empty_jti_and_non_positive_ttl
+  - test_get_disables_redis_after_one_failed_connection
+  - test_revoke_sets_expiring_key
+  - test_revoke_failure_disables_redis
+  - test_is_revoked_handles_empty_key_and_existing_key
+  - test_is_revoked_failure_disables_redis
+  related_files: []
+- file: backend/frontend-react/src/App.test.jsx
+  symbols:
+  - Location
+  - visit
+  related_files:
+  - backend/frontend-react/src/contexts/AuthContext.jsx
+  - backend/frontend-react/src/App.jsx
+- file: backend/frontend-react/src/components/Layout.test.jsx
+  symbols:
+  - Location
+  related_files:
+  - backend/frontend-react/src/contexts/AuthContext.jsx
+  - backend/frontend-react/src/components/Layout.jsx
+- file: backend/frontend-react/src/contexts/AuthContext.test.jsx
+  symbols:
+  - renderAuth
+  related_files:
+  - backend/frontend-react/src/api/axios.js
+  - backend/frontend-react/src/contexts/AuthContext.jsx
+- file: backend/frontend-react/src/pages/Login.test.jsx
+  symbols:
+  - renderLogin
+  - enterCredentials
+  related_files:
+  - backend/frontend-react/src/contexts/AuthContext.jsx
+  - backend/frontend-react/src/pages/Login.jsx
+- file: backend/frontend-react/vitest.config.ts
   symbols: []
   related_files: []
 acceptance: []
@@ -52,7 +139,7 @@ required_checks:
 - grade ACCEPTANCE.md
 - 'browser: primary journey (UI)'
 context_policy:
-  estimated_tokens: 725
+  estimated_tokens: 1785
   maximum_tokens: 2500
   token_method: chars/3.5 heuristic (no tokenizer dependency; conservative — over-counts vs real BPE)
   excluded_paths:
