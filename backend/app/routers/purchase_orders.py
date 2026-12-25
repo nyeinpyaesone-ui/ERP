@@ -3,7 +3,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import func
+from sqlalchemy import func, text
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -50,7 +50,14 @@ def _money(value: Decimal) -> Decimal:
 
 
 def generate_po_number(db: Session) -> str:
-    """Generate a PO number using the current row count."""
+    """Generate a transaction-safe PO number.
+
+    The transaction-scoped PostgreSQL advisory lock serializes allocation
+    across workers. The caller must invoke this inside the transaction that
+    inserts the corresponding purchase order, holding the lock until commit
+    or rollback.
+    """
+    db.execute(text("SELECT pg_advisory_xact_lock(731942018)"))
     count = db.query(func.count(PurchaseOrder.id)).scalar() or 0
     return f"PO-{date.today().strftime('%Y%m')}-{count + 1:05d}"
 
