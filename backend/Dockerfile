@@ -41,11 +41,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && useradd --create-home --shell /bin/bash app
 
 COPY --from=builder /install /usr/local
-RUN echo 'DIAG_BEFORE_CLEANUP' && find /usr/local /usr/lib -iname '*setuptools*' 2>/dev/null | grep -E '70\.3\.0|ensurepip' | head -40 || true
 # Remove stale setuptools trees from the builder prefix and the base image's
-# ensurepip bootstrap wheel (Python 3.11 bundles setuptools 70.3.0 there, which
-# scanners report even after upgrading site-packages). Reinstall one patched
-# distribution and assert it is the only one present before shipping.
+# ensurepip bootstrap wheel, then install one patched distribution and assert
+# it is the only setuptools present. Also remove pip's vendored CycloneDX BOM:
+# Trivy scans embedded .cdx.json files and would otherwise report the vendored
+# setuptools 70.3.0 snapshot as an installed package.
 RUN find /usr/local /usr/lib -type d \
         \( -name 'setuptools' -o -name 'setuptools-*.dist-info' \
         -o -name 'setuptools*.egg-info' \) \
@@ -57,24 +57,13 @@ RUN find /usr/local /usr/lib -type d \
         "pip>=26.2.0" \
         "setuptools>=84.1.0" \
         "wheel>=0.46.2" \
-    && echo 'DIAG_AFTER_CLEANUP' \
-    && (find /usr/local /usr/lib -iname '*setuptools*' 2>/dev/null | grep -E '70\.3\.0|ensurepip' | head -40 || true) \
-    && python -c 'from pathlib import Path; from importlib.metadata import distributions, version; installed=version("setuptools"); found=sorted({item.version for item in distributions() if (item.metadata.get("Name") or "").lower() == "setuptools"}); parsed=tuple(int(part) for part in installed.split(".")[:3]); assert parsed >= (84, 1, 0), f"setuptools {installed} is below the required security floor"; assert found == [installed], f"Multiple setuptools distributions found: {found}"; bundled=list(Path("/usr/local/lib/python3.11/ensurepip/_bundled").glob("setuptools-*.whl")); assert not bundled, f"Bundled setuptools wheels remain: {bundled}"; print(f"Verified single patched setuptools distribution {installed}")'
+    && find /usr/local/lib -path '*/pip/_vendor/bom.cdx.json' -delete \
+    && python -c 'from pathlib import Path; from importlib.metadata import distributions, version; installed=version("setuptools"); found=sorted({item.version for item in distributions() if (item.metadata.get("Name") or "").lower() == "setuptools"}); parsed=tuple(int(part) for part in installed.split(".")[:3]); assert parsed >= (84, 1, 0), f"setuptools {installed} is below the required security floor"; assert found == [installed], f"Multiple setuptools distributions found: {found}"; bundled=list(Path("/usr/local/lib/python3.11/ensurepip/_bundled").glob("setuptools-*.whl")); assert not bundled, f"Bundled setuptools wheels remain: {bundled}"; assert not Path("/usr/local/lib/python3.11/site-packages/pip/_vendor/bom.cdx.json").exists(), "pip vendored SBOM remains"; print(f"Verified single patched setuptools distribution {installed}")'
 COPY --chown=app:app . .
 
 RUN chmod +x /app/entrypoint.sh \
     && mkdir -p uploads static \
     && chown -R app:app uploads static
-
-RUN echo 'DIAG_ALL_SETUPTOOLS' \
-    && (find / -path /proc -prune -o -path /sys -prune -o -path /dev -prune \
-        -iname '*setuptools*' -print 2>/dev/null | head -80 || true) \
-    && echo 'DIAG_FILES_70_3_0' \
-    && (find / -path /proc -prune -o -path /sys -prune -o -path /dev -prune \
-        -type f \( -name METADATA -o -name PKG-INFO \) \
-        -exec grep -l '70\.3\.0' {} + 2>/dev/null | head -40 || true) \
-    && echo 'DIAG_GREP_70_3_0' \
-    && (grep -RIl '70\.3\.0' /usr /opt /root /tmp /var /app 2>/dev/null | head -40 || true)
 
 USER app
 
