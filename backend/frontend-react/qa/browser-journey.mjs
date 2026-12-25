@@ -171,7 +171,16 @@ try {
   await mobilePage.waitForSelector('h1:has-text("Dashboard")', { timeout: 20000 });
   await mobilePage.waitForSelector('button[aria-label="Open navigation menu"]', { timeout: 10000 });
   await mobilePage.click('button[aria-label="Open navigation menu"]');
-  await mobilePage.waitForSelector('aside#primary-navigation', { timeout: 5000 });
+  await mobilePage
+    .waitForFunction(
+      () => {
+        const drawer = document.querySelector('aside#primary-navigation');
+        return drawer !== null && drawer.getBoundingClientRect().left >= 0;
+      },
+      null,
+      { timeout: 5000 }
+    )
+    .catch(() => {});
   report.checks.mobileNavOpens = await mobilePage
     .locator('aside#primary-navigation')
     .evaluate((el) => el.getBoundingClientRect().left >= 0);
