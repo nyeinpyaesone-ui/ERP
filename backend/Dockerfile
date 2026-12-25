@@ -41,19 +41,22 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && useradd --create-home --shell /bin/bash app
 
 COPY --from=builder /install /usr/local
-# The builder prefix can carry stale setuptools metadata (e.g. 70.3.0) that
-# shadows the runtime copy and makes scanners report the old version. Delete
-# every setuptools tree, reinstall one patched distribution, and assert it is
-# the only one present before shipping the image.
+# Remove stale setuptools trees from the builder prefix and the base image's
+# ensurepip bootstrap wheel (Python 3.11 bundles setuptools 70.3.0 there, which
+# scanners report even after upgrading site-packages). Reinstall one patched
+# distribution and assert it is the only one present before shipping.
 RUN find /usr/local /usr/lib -type d \
         \( -name 'setuptools' -o -name 'setuptools-*.dist-info' \
         -o -name 'setuptools*.egg-info' \) \
         -prune -exec rm -rf {} + \
+    && if [ -d /usr/local/lib/python3.11/ensurepip/_bundled ]; then \
+        find /usr/local/lib/python3.11/ensurepip/_bundled -maxdepth 1 -type f -name 'setuptools-*.whl' -delete; \
+    fi \
     && python -m pip install --no-cache-dir --upgrade --force-reinstall \
         "pip>=26.2.0" \
         "setuptools>=84.1.0" \
         "wheel>=0.46.2" \
-    && python -c 'from importlib.metadata import distributions, version; installed=version("setuptools"); found=sorted({item.version for item in distributions() if (item.metadata.get("Name") or "").lower() == "setuptools"}); parsed=tuple(int(part) for part in installed.split(".")[:3]); assert parsed >= (84, 1, 0), f"setuptools {installed} is below the required security floor"; assert found == [installed], f"Multiple setuptools distributions found: {found}"; print(f"Verified single patched setuptools distribution {installed}")'
+    && python -c 'from pathlib import Path; from importlib.metadata import distributions, version; installed=version("setuptools"); found=sorted({item.version for item in distributions() if (item.metadata.get("Name") or "").lower() == "setuptools"}); parsed=tuple(int(part) for part in installed.split(".")[:3]); assert parsed >= (84, 1, 0), f"setuptools {installed} is below the required security floor"; assert found == [installed], f"Multiple setuptools distributions found: {found}"; bundled=list(Path("/usr/local/lib/python3.11/ensurepip/_bundled").glob("setuptools-*.whl")); assert not bundled, f"Bundled setuptools wheels remain: {bundled}"; print(f"Verified single patched setuptools distribution {installed}")'
 COPY --chown=app:app . .
 
 RUN chmod +x /app/entrypoint.sh \
