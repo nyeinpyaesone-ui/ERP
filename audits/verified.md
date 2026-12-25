@@ -1,6 +1,6 @@
 # Verified findings — ERP SOLUTION (phase 4 QA)
 
-## Summary: 1 critical (verified) · 12 major · 13 minor · (dropped: 0 fabricated, 0 unverified; 2 duplicate findings merged)
+## Summary: 1 critical (verified) · 12 major · 14 minor · (dropped: 0 fabricated, 0 unverified; 2 duplicate findings merged)
 
 Scope: branch `opencode/workspace` vs `origin/main`, checked against the live tree at
 `.ship/context/5750ab6f9a0a/4-qa.yml` (commit `c5a19efc`, worktree dirty). Every kept
@@ -153,6 +153,11 @@ policy: GitHub Actions only). No secret values are reproduced.
 - where: `backend/frontend-react/src/components/Layout.jsx:131,139,143,163` (`user?.name`); `backend/app/schemas/auth.py:20-28` (`UserResponse.full_name`, no `name`); `backend/app/routers/auth.py:98-102` (`"user": user` serialized via `Token.user: UserResponse`); `backend/frontend-react/src/components/Layout.test.jsx:14,29,47,64` mocks `{ name: 'Alex' }`, hiding the mismatch
 - repro: log in via `/api/v1/auth/login`; `AuthContext.login` stores `res.data.user` (`{id, email, full_name, role, ...}`). Every Layout label (`Open user menu for User`, avatar initial `U`, menu name) falls back to `"User"` instead of the user's name. Tests pass only because they mock the wrong field.
 - fix: read `user?.full_name` in Layout (or normalize the DTO) and update `Layout.test.jsx` to mock `full_name`.
+
+### [MINOR] Global Search result cards read fields the API never returns and offer no result click-through   (raised by: acceptance grading)
+- where: `backend/frontend-react/src/pages/Search.jsx:91-115,134-140` (`result.type`, `result.id`, `result.description`/`email`/`phone`); `backend/app/services/search_service.py:247-259` (returns `entity_type`, `entity_id`, `content_preview`); `backend/frontend-react/src/hooks/useSearch.js` (`/search/` GET)
+- repro: index any entity (e.g. `SearchService.index_entity("contact", 1, "Acme", "primary contact")`), open `/search` and type `Acme`. The API returns `{entity_type, entity_id, content_preview, ...}`; cards key on `undefined-undefined`, render a fallback `Untitled` title, an empty type badge, and `No description`, and no result has a link/click handler to a detail view.
+- fix: align the result card with the API shape (or add a stable web DTO in the router), render `entity_type`/`content_preview`, and add a real navigation path or remove the implied click affordance; add a Search UI test with populated results.
 
 ---
 

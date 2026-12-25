@@ -57,12 +57,14 @@ phases:
     commit_sha: null
     checked_at: null
     judge:
-      score: null
+      score: 93
       threshold: 80
     qa:
-      execution_status: not_run
-      panel_verified: null
-      findings_count: null
+      execution_status: complete
+      panel_verified: true
+      findings_count: 27
+      verified_critical: 1
+      verified_major: 12
   5_fix:
     status: todo
     gate_passed: false

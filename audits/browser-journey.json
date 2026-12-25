@@ -1,0 +1,210 @@
+{
+  "generatedAt": "2026-12-25T01:43:35.063Z",
+  "baseUrl": "http://127.0.0.1:3000",
+  "viewports": [
+    {
+      "viewport": "desktop",
+      "page": "login",
+      "screenshot": "audits/screenshots/desktop-login.png"
+    },
+    {
+      "viewport": "desktop",
+      "page": "dashboard",
+      "screenshot": "audits/screenshots/desktop-dashboard.png"
+    },
+    {
+      "viewport": "desktop",
+      "page": "dashboard",
+      "screenshot": "audits/screenshots/desktop-dashboard.png"
+    },
+    {
+      "viewport": "desktop",
+      "page": "crm",
+      "screenshot": "audits/screenshots/desktop-crm.png"
+    },
+    {
+      "viewport": "desktop",
+      "page": "inventory",
+      "screenshot": "audits/screenshots/desktop-inventory.png"
+    },
+    {
+      "viewport": "desktop",
+      "page": "projects",
+      "screenshot": "audits/screenshots/desktop-projects.png"
+    },
+    {
+      "viewport": "desktop",
+      "page": "search",
+      "screenshot": "audits/screenshots/desktop-search.png"
+    },
+    {
+      "viewport": "mobile",
+      "page": "login",
+      "screenshot": "audits/screenshots/mobile-login.png"
+    },
+    {
+      "viewport": "mobile",
+      "page": "dashboard-nav-open",
+      "screenshot": "audits/screenshots/mobile-dashboard-nav-open.png"
+    },
+    {
+      "viewport": "mobile",
+      "page": "dashboard",
+      "screenshot": "audits/screenshots/mobile-dashboard.png"
+    },
+    {
+      "viewport": "mobile",
+      "page": "crm",
+      "screenshot": "audits/screenshots/mobile-crm.png"
+    },
+    {
+      "viewport": "mobile",
+      "page": "inventory",
+      "screenshot": "audits/screenshots/mobile-inventory.png"
+    },
+    {
+      "viewport": "mobile",
+      "page": "projects",
+      "screenshot": "audits/screenshots/mobile-projects.png"
+    },
+    {
+      "viewport": "mobile",
+      "page": "search",
+      "screenshot": "audits/screenshots/mobile-search.png"
+    }
+  ],
+  "steps": [
+    {
+      "viewport": "desktop",
+      "page": "login",
+      "url": "/",
+      "screenshot": "audits/screenshots/desktop-login.png"
+    },
+    {
+      "viewport": "desktop",
+      "page": "dashboard",
+      "url": "/",
+      "screenshot": "audits/screenshots/desktop-dashboard.png",
+      "httpStatus": 200
+    },
+    {
+      "viewport": "desktop",
+      "page": "dashboard",
+      "url": "/",
+      "screenshot": "audits/screenshots/desktop-dashboard.png",
+      "httpStatus": 200
+    },
+    {
+      "viewport": "desktop",
+      "page": "crm",
+      "url": "/crm",
+      "screenshot": "audits/screenshots/desktop-crm.png",
+      "httpStatus": 200
+    },
+    {
+      "viewport": "desktop",
+      "page": "inventory",
+      "url": "/inventory",
+      "screenshot": "audits/screenshots/desktop-inventory.png",
+      "httpStatus": 200
+    },
+    {
+      "viewport": "desktop",
+      "page": "projects",
+      "url": "/projects",
+      "screenshot": "audits/screenshots/desktop-projects.png",
+      "httpStatus": 200
+    },
+    {
+      "viewport": "desktop",
+      "page": "search",
+      "url": "/search",
+      "screenshot": "audits/screenshots/desktop-search.png",
+      "httpStatus": 200
+    },
+    {
+      "viewport": "mobile",
+      "page": "login",
+      "url": "/login",
+      "screenshot": "audits/screenshots/mobile-login.png"
+    },
+    {
+      "viewport": "mobile",
+      "page": "dashboard-nav-open",
+      "url": "/",
+      "screenshot": "audits/screenshots/mobile-dashboard-nav-open.png"
+    },
+    {
+      "viewport": "mobile",
+      "page": "dashboard",
+      "url": "/",
+      "screenshot": "audits/screenshots/mobile-dashboard.png",
+      "httpStatus": 200
+    },
+    {
+      "viewport": "mobile",
+      "page": "crm",
+      "url": "/crm",
+      "screenshot": "audits/screenshots/mobile-crm.png",
+      "httpStatus": 200
+    },
+    {
+      "viewport": "mobile",
+      "page": "inventory",
+      "url": "/inventory",
+      "screenshot": "audits/screenshots/mobile-inventory.png",
+      "httpStatus": 200
+    },
+    {
+      "viewport": "mobile",
+      "page": "projects",
+      "url": "/projects",
+      "screenshot": "audits/screenshots/mobile-projects.png",
+      "httpStatus": 200
+    },
+    {
+      "viewport": "mobile",
+      "page": "search",
+      "url": "/search",
+      "screenshot": "audits/screenshots/mobile-search.png",
+      "httpStatus": 200
+    }
+  ],
+  "links": {
+    "/": 200,
+    "/ai-chat": 200,
+    "/analytics": 200,
+    "/bulk-import": 200,
+    "/crm": 200,
+    "/documents": 200,
+    "/finance": 200,
+    "/hr": 200,
+    "/integrations": 200,
+    "/inventory": 200,
+    "/llm-manager": 200,
+    "/migrations": 200,
+    "/permissions": 200,
+    "/projects": 200,
+    "/reports": 200,
+    "/search": 200,
+    "/settings": 200,
+    "/workflows": 200
+  },
+  "checks": {
+    "invalidLoginStatus": 401,
+    "invalidLoginRejected": true,
+    "validLogin": true,
+    "searchExposesResultsOrEmpty": true,
+    "internalLinks200": true,
+    "brokenLinks": [],
+    "internalLinkCount": 18,
+    "unknownRouteStatus": 200,
+    "unknownRouteRedirectsHome": true,
+    "mobileNavOpens": true,
+    "mobileNoHorizontalOverflow": true,
+    "allPrimaryPagesLoaded": true
+  },
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  ]
+}
