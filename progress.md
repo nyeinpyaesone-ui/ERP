@@ -4,6 +4,14 @@
 > update this file. Add a `## YYYY-MM-DD` section per meaningful change (what changed, why, result,
 > pipeline phase).
 
+## 2026-12-25 — Docs layering + execution process; phase-6 records committed
+
+- Added `docs/README.md` (logical layer index: Orientation / Development / Operations / Deployment — files stay in place so existing cross-references keep working) and `docs/EXECUTION_PROCESS.md` (ordered necessary steps from current state to production, each with owner + verification gate).
+- Phase-5 handoff backfilled (`098290ee` — the phase-6 pack check was BLOCKED without it); phase-6 artifact + evidence committed (`42844f52`); state pointers recorded (`55b3d66d`).
+- Phase-6 gate EXECUTED via `gate_check.py 6 . --apply`: PASS → `current_phase 7`, `last_completed_phase 6`, commit `42844f52`. Checks runbook/ci_generated/backup_plan all true with evidence in `.ship/logs/6-prod-prep/` (gitignored by the repo's `logs/` rule — evidence stays local, as in prior phases).
+- `repo-guard` OK (404 tracked files, no nested `.git`); all `docs/README.md` links resolve.
+- 4 commits unpushed (push is permission-gated to `ask` and this run is non-interactive — owner runs `git push origin opencode/workspace`). Phase 7 provision blocked on owner inputs: staging/prod hosts, DNS, deploy secrets/variables.
+
 ## 2026-12-25 — Phase 6 prod-prep
 
 - Authored the phase-6 artifact `production_runbook.md` (project root): consolidates and references
