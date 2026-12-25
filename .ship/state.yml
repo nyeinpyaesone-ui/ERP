@@ -81,9 +81,9 @@ phases:
     commit_sha: null
     checked_at: null
     checks:
-      runbook: null
-      ci_generated: null
-      backup_plan: null
+      runbook: true
+      ci_generated: true
+      backup_plan: true
   7_provision:
     status: todo
     gate_passed: false

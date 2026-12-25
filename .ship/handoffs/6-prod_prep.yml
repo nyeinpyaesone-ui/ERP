@@ -1,0 +1,33 @@
+schema_version: 1
+phase: 6
+phase_name: prod_prep
+status: partial # artifact + gate evidence complete; local commit blocked (no shell in this subagent runtime)
+commit_sha: "uncommitted — orchestrator must commit (exact command in .ship/logs/6-prod-prep/git-state.log)"
+decisions:
+  - "production_runbook.md consolidates/references the phase-5 ops docs (OPERATIONS_RUNBOOK, DISASTER_RECOVERY, MONITORING_ALERTING, BACKUP_RESTORE) instead of duplicating them; every template box checked or N/A with reason; zero {{...}}/TBD"
+  - "Owner-pending items (domain/DNS, staging+prod hosts, deploy secrets, live keys, Stripe/business verification, WAF, offsite target) marked OWNER → phase-7 inputs; none fabricated"
+  - "Backup timer install + first restore test explicitly deferred to phase 7 (no host exists); backup strategy itself is defined here (gate check backup_plan)"
+  - "Evidence collected without a shell: ripgrep file checks + live GitHub REST API (public repo) + git metadata/reflog reads — method disclosed in .ship/logs/6-prod-prep/METHOD.md"
+changed_files:
+  - "production_runbook.md"
+  - "progress.md"
+  - ".ship/logs/6-prod-prep/**"
+  - ".ship/handoffs/6-prod_prep.yml"
+artifacts:
+  - { path: "production_runbook.md", status: generated }
+  - { path: ".ship/logs/6-prod-prep/", status: generated }
+verification:
+  - { command: "gate: runbook — production_runbook.md complete, no placeholders/TBD", status: passed, evidence: ".ship/logs/6-prod-prep/runbook-check.log" }
+  - { command: "gate: ci_generated — ci.yml has SHA-pinned Gitleaks job + real build/test/lint/trivy jobs, no template placeholders; CI run 51729297084 success at remote head c4c715a1 (PR #215)", status: passed, evidence: ".ship/logs/6-prod-prep/ci-check.log + github-api-ci.log" }
+  - { command: "gate: backup_plan — strategy (what/where/schedule) + scripted restore path defined; timer/restore-test scheduled for phase 7", status: passed, evidence: ".ship/logs/6-prod-prep/backup-plan.log" }
+  - { command: "local git commit", status: blocked, evidence: ".ship/logs/6-prod-prep/git-state.log (no shell execution available to this subagent; automation shell denied, child sessions depth-limited)" }
+open_findings:
+  - "Local branch is 1 commit ahead of origin/opencode/workspace (098290ee backfill, unpushed) + this phase's uncommitted docs; push needs owner approval"
+  - "Gitleaks required-branch-protection enforcement not verifiable from this environment (GitHub admin setting)"
+  - "Deploy secrets still missing on GitHub (SSH keys, known_hosts, host/user per env); deploy jobs fail closed by design"
+risks:
+  - "⛔ OWNER items block phases 7-8: domain/DNS access, staging+production hosts, deploy secrets, live keys, payment/business verification"
+  - "monitoring.yml probes need PRODUCTION_DOMAIN var once the domain exists; no alert channel configured yet (phase-9 alert_fires)"
+next_phase_inputs:
+  - "Orchestrator: run the commit command in .ship/logs/6-prod-prep/git-state.log, then gate_check.py 6 . --apply (do not hand-edit gate fields)"
+  - "Phase 7 provision: hosts, SSH key-only, firewall, backup timer, first restore test, metadata-IP block; collect OWNER items listed in production_runbook.md §Remaining before scale"

@@ -4,6 +4,26 @@
 > update this file. Add a `## YYYY-MM-DD` section per meaningful change (what changed, why, result,
 > pipeline phase).
 
+## 2026-12-25 — Phase 6 prod-prep
+
+- Authored the phase-6 artifact `production_runbook.md` (project root): consolidates and references
+  the phase-5 ops docs (`OPERATIONS_RUNBOOK.md`, `DISASTER_RECOVERY.md`, `MONITORING_ALERTING.md`,
+  `BACKUP_RESTORE.md`) instead of duplicating them; every template box checked or N/A with reason;
+  no unrendered template placeholders and no TBDs.
+- Gate checks with evidence (`.ship/logs/6-prod-prep/`): **runbook** — artifact complete;
+  **ci_generated** — `ci.yml` carries the SHA-pinned gitleaks job + real build/test/lint/trivy
+  jobs with no template placeholders (only GH Actions expressions); CI run `51729297084` success
+  at remote head `c4c715a1` (live GitHub REST API — this subagent runtime has no shell/gh; see
+  `.ship/logs/6-prod-prep/METHOD.md`); **backup_plan** — strategy defined in the runbook
+  (`scripts/backup.sh` nightly systemd timer + `scripts/restore.sh` + offsite option); timer
+  install + first restore test are phase-7 items by design.
+- ⚠️ Local commit blocked in this runtime (no shell): orchestrator must commit runbook + progress +
+  logs + handoff (command in `.ship/logs/6-prod-prep/git-state.log`); local branch is also 1
+  unpushed commit (`098290ee`) ahead of origin — push needs owner approval.
+- ⛔ OWNER items recorded, not fabricated: domain/DNS, staging+production hosts and deploy secrets,
+  live keys, Stripe/business verification, WAF/Cloudflare, offsite backup target.
+- No push, no deploy (per execution policy); CI verification runs through GitHub Actions only.
+
 ## 2026-12-25 — Phase 5 Fix: committed changes, CI run pending
 
 - Phase-5 edits applied to the working tree atop checkpoint `b6797a7f` (~47 modified + 8 untracked files): CI post-scan publish flow + digest pins + monitoring/notifications, Dockerfile pins/runtime trim, rollback thin wrapper around `deploy-blue-green.sh --rollback`, docs alignment + three new ops docs (`OPERATIONS_RUNBOOK.md`, `DISASTER_RECOVERY.md`, `MONITORING_ALERTING.md`), restore active-color restart, frontend/backend fixes and tests, `check_009_models.py` + `check_compose_settings.py` wired into CI quality.
