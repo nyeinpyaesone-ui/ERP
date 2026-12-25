@@ -1,11 +1,11 @@
 project: ERP SOLUTION
 type: saas
-current_phase: 4
+current_phase: 5
 pipeline_status: building
 updated: '2026-12-24'
 run_id: null
 mode: standard
-last_completed_phase: 3
+last_completed_phase: 4
 context:
   policy: .ship/context-policy.yml
   last_pack: .ship/context/5750ab6f9a0a/4-qa.yml
@@ -52,10 +52,10 @@ phases:
       secret_scan: true
       envs_wired: true
   4_qa:
-    status: todo
-    gate_passed: false
-    commit_sha: null
-    checked_at: null
+    status: done
+    gate_passed: true
+    commit_sha: c9e5fccd28af3b2142d589582e5c505add2b06ee
+    checked_at: '2026-12-25T01:49:37Z'
     judge:
       score: 93
       threshold: 80
