@@ -71,10 +71,8 @@ describe('authentication requests', () => {
     const credentials = { email: 'alex@example.com', password: 'password' }
     if (phase === 'registration') {
       credentials.full_name = 'Alex'
-      api.post.mockRejectedValue(error)
-    } else {
-      api.post.mockRejectedValue(error)
     }
+    api.post.mockRejectedValue(error)
     const { result } = await renderAuth()
     await act(async () => { await expect(result.current.login(credentials)).rejects.toBe(error) })
     expect(result.current.user).toBeNull()

@@ -4,6 +4,14 @@
 > update this file. Add a `## YYYY-MM-DD` section per meaningful change (what changed, why, result,
 > pipeline phase).
 
+## 2026-12-25 — Phase 5 Fix: committed changes, CI run pending
+
+- Phase-5 edits applied to the working tree atop checkpoint `b6797a7f` (~47 modified + 8 untracked files): CI post-scan publish flow + digest pins + monitoring/notifications, Dockerfile pins/runtime trim, rollback thin wrapper around `deploy-blue-green.sh --rollback`, docs alignment + three new ops docs (`OPERATIONS_RUNBOOK.md`, `DISASTER_RECOVERY.md`, `MONITORING_ALERTING.md`), restore active-color restart, frontend/backend fixes and tests, `check_009_models.py` + `check_compose_settings.py` wired into CI quality.
+- Fixes all verified majors (MAJ-1…MAJ-12) and the verified critical (CRIT-1): backup/repro/restore no `-p` override with dump-fail-nonzero, `.env*`/`ssl/` tarball exclusion, active-color restart; five ORM models + sync-Session ported purchase_orders/transaction_service; TenancyMiddleware deleted; real auth + require_permission + non-null tenant + Decimal money; deploy secrets environment-scoped; semver tag + merge-base provenance + required reviewer; token_store bounded backoff + fail-closed 503; QEMU setup for multi-arch; Compose forwards all documented Settings; rollback-production job; monitoring.yml 15-min /health+/ready probes; TLS cert-before-render.
+- Also: `globalThis` → `window.localStorage`/`window.location` in `axios.js` (ESLint `no-undef` safety); `axios.js` injectable `installInterceptors` with fake-location tests; `Search.jsx`/`Search.test.jsx` aligned to API shape with result links; browser-journey adds non-admin `/settings` redirect + mobile drawer close assertion.
+- Audits updated: `verified.md` phase-5 status table; `acceptance.md` phase-5 change/verdict columns (AC-9, AC-10 → pending CI; AC-3, AC-7 carry over); `ROADMAP.md` Next items resolved.
+- No CI run yet for the working-tree changes; nothing pushed since checkpoint (local ahead 1 of remote `d96d40ab`). Phase-5 gate predicate (`verified_critical == 0 AND verified_major == 0 AND required_tests_green`) cannot be claimed until a real GitHub Actions run reports green.
+
 ## 2026-12-25 — Phase 4 QA executed on GitHub Actions and graded
 - CI run `51703600325` at `57506b08` completed success on PR #215: Gitleaks, Deploy Configuration, Code Quality, Tests (Alembic 001→009, 311 passed), Frontend Build (108 passed), both image builds, Browser QA, and Trivy security scan; deploy jobs skipped on PR by design.
 - Fixed QA-blocking regressions: removed unmaintained `passlib` in favor of direct `bcrypt` hashing with explicit 72-byte validation (`d71ee13c`), corrected backup repro Compose project matching (`a2333d32`), waited for the mobile drawer transition in the Playwright journey (`57506b08`).

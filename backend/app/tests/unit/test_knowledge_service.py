@@ -167,3 +167,39 @@ async def test_get_learning_path_slices_from_requested_difficulty(
     assert rows == [{"id": 1, "slug": "a"}]
     _sql, params = db.execute.await_args.args
     assert params == {"difficulties": expected}
+
+
+@pytest.mark.asyncio
+async def test_search_text_fallback_applies_difficulty_and_deterministic_order():
+    first = SimpleNamespace(
+        id=5,
+        title="Advanced tax guide",
+        slug="advanced-tax-guide",
+        content="advanced content",
+        tags=["tax"],
+        difficulty="advanced",
+    )
+    db = Mock()
+    db.execute = AsyncMock(return_value=_result([first]))
+    service = KnowledgeService(db)
+
+    rows = await service.search(
+        KnowledgeQuery(query="tax", difficulty="advanced", limit=2)
+    )
+
+    assert [row["id"] for row in rows] == [5]
+    assert rows[0]["difficulty"] == "advanced"
+    sql, params = db.execute.await_args.args
+    assert "difficulty = :difficulty" in sql
+    assert "ORDER BY title, id LIMIT :limit" in sql
+    assert params == {
+        "query": "%tax%",
+        "limit": 2,
+        "difficulty": "advanced",
+    }
+
+
+@pytest.mark.parametrize("limit", [0, 51])
+def test_knowledge_query_rejects_out_of_range_limit(limit: int):
+    with pytest.raises(ValueError):
+        KnowledgeQuery(query="tax", limit=limit)

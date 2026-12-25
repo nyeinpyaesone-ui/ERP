@@ -8,7 +8,7 @@ This guide covers backup procedures, scheduling, and disaster recovery for ERP S
 
 | Component | Method | Frequency | Retention |
 |-----------|--------|-----------|-----------|
-| PostgreSQL | `pg_dump` (custom format) | Daily (2 AM) | 30 days |
+| PostgreSQL | `pg_dump` plain SQL (`database.sql`) | Daily (2 AM) | 30 days |
 | Redis | RDB snapshot + AOF | Daily | 7 days |
 | Application Config | File copy (`.env.production`) | On change | Indefinite |
 | User Uploads | Volume snapshot / rsync | Daily | 30 days |
@@ -54,12 +54,12 @@ or `pg_dump` produces an empty dump.
 ==========================================
   Destination: /opt/erp-solution/backups/erp_backup_production_20240115_020000
 ==========================================
-[1/4] Backing up source code...
-  ✓ Source code backed up
-[2/4] Backing up database...
+[1/4] Backing up database...
   ✓ Database backed up
-[3/4] Backing up environment files...
-  ✓ Environment files backed up
+[2/4] Backing up source code...
+  ✓ Source code backed up (secrets and TLS keys excluded)
+[3/4] Backing up environment template (without secrets)...
+  ✓ Environment template backed up (secrets redacted)
 [4/4] Creating backup manifest...
   ✓ Manifest created
 ==========================================
@@ -138,9 +138,13 @@ docker compose --env-file .env.production -f docker-compose.prod.yml exec -T pos
   pg_dump -U erp erp_solution > backup_$(date +%Y%m%d).sql
 ```
 
-### Compressed Custom Format (Recommended)
+### Compressed Custom Format (Optional, Not Automated)
+`scripts/backup.sh` writes a plain SQL dump (`database.sql`) so `restore.sh` can
+validate and replay it without extra tooling. A custom-format dump can still be
+taken manually for faster/selective restores, but it is not part of the
+automated backup directory layout or `restore.sh` flow:
+
 ```bash
-# Custom format allows parallel restore and selective table restore
 cd /opt/erp-solution
 docker compose --env-file .env.production -f docker-compose.prod.yml exec -T postgres \
   pg_dump -U erp -Fc -Z9 erp_solution > erp_backup_$(date +%Y%m%d).dump
@@ -340,9 +344,9 @@ aws configure
 # Default region: us-east-1
 # Default output: json
 
-# Upload daily
-aws s3 cp /opt/erp-solution/backups/erp_backup_production_$(date +%Y%m%d)_*.tar.gz \
-  s3://your-bucket/erp-backups/production/ --storage-class STANDARD_IA
+# Upload daily (backups are directories, synced after the backup run completes)
+aws s3 sync /opt/erp-solution/backups/ s3://your-bucket/erp-backups/production/ \
+  --storage-class STANDARD_IA --exclude '.erp_backup_*' 
 
 # Lifecycle policy: Move to Glacier after 30 days, delete after 365 days
 ```

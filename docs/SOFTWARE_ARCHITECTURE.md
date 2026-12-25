@@ -110,7 +110,7 @@ The `mobile/` tree contains Expo/React Native source, screens, navigation, Zusta
 - Authentication and authorization are separate concerns: authenticate the caller, then enforce a catalogue-backed permission at the protected operation.
 - Keep secrets outside source control. Use the repository's typed settings and deployment secret contract.
 - Preserve restrictive CORS configuration and production fail-closed settings validation.
-- Use the existing Gitleaks, quality, test, CodeQL, and Trivy workflow stages. Container scanning is currently advisory where the workflow config says so; do not represent it as a blocking security gate.
+- Use the existing Gitleaks, quality, test, CodeQL, and Trivy workflow stages. Container scanning is blocking for fixable HIGH/CRITICAL CVEs (`security` job); full SARIF including unfixed findings is uploaded.
 - Deployments use the repository's blue-green script and GitHub Actions environment/secret gates. A skipped deploy due to missing deployment credentials is not proof of a successful deployment.
 - Container behavior and Kustomize overlays must be verified through their actual CI/deployment path; local container execution may not be available in all development environments.
 

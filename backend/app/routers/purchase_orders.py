@@ -1,30 +1,32 @@
-from datetime import date
+from datetime import UTC, date, datetime
+from decimal import ROUND_HALF_UP, Decimal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import func
+from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import POApproval, PurchaseOrder, PurchaseOrderItem, User
+from app.models import POApproval, PurchaseOrder, PurchaseOrderItem, User, Vendor
+from app.services.permissions import require_permission
 from app.services.transaction_service import TransactionService
 
-router = APIRouter(prefix="/api/v1/purchase-orders", tags=["Purchase Orders"])
+router = APIRouter(tags=["Purchase Orders"])
 
-
-# ============== SCHEMAS ==============
+TAX_RATE = Decimal("0.10")
+CENT = Decimal("0.01")
 
 
 class PurchaseOrderItemCreate(BaseModel):
     product_id: int | None = None
-    description: str
-    quantity: float = Field(gt=0)
-    unit_price: float = Field(gt=0)
+    description: str = Field(min_length=1)
+    quantity: Decimal = Field(gt=0)
+    unit_price: Decimal = Field(gt=0)
 
 
 class PurchaseOrderCreate(BaseModel):
     vendor_id: int
-    items: list[PurchaseOrderItemCreate]
+    items: list[PurchaseOrderItemCreate] = Field(min_length=1)
     expected_delivery_date: date | None = None
     shipping_address: str | None = None
 
@@ -34,67 +36,84 @@ class PurchaseOrderApprove(BaseModel):
     comments: str | None = None
 
 
-# ============== HELPERS ==============
+def _tenant_id(current_user: User) -> int:
+    tenant_id = getattr(current_user, "tenant_id", None)
+    if tenant_id is None:
+        raise HTTPException(
+            status_code=403, detail="Authenticated user has no tenant assignment"
+        )
+    return int(tenant_id)
 
 
-async def generate_po_number(db: AsyncSession) -> str:
-    """Generate unique PO number"""
-    result = await db.execute(select(func.count(PurchaseOrder.id)))
-    count = result.scalar() or 0
+def _money(value: Decimal) -> Decimal:
+    return value.quantize(CENT, rounding=ROUND_HALF_UP)
+
+
+def generate_po_number(db: Session) -> str:
+    """Generate a PO number using the current row count."""
+    count = db.query(func.count(PurchaseOrder.id)).scalar() or 0
     return f"PO-{date.today().strftime('%Y%m')}-{count + 1:05d}"
 
 
-async def check_segregation_of_duties(
-    db: AsyncSession, requester_id: int, approver_id: int | None
+def check_segregation_of_duties(
+    db: Session, requester_id: int, approver_id: int | None
 ) -> bool:
-    """Ensure requester cannot approve their own PO"""
-    if approver_id and requester_id == approver_id:
+    """Requester cannot approve their own purchase order."""
+    if approver_id is not None and requester_id == approver_id:
         return False
     return True
 
 
-def get_approval_level(total_amount: float) -> int:
-    """Determine approval level based on amount thresholds"""
-    if total_amount < 1000:
-        return 1  # Manager approval
-    elif total_amount < 10000:
-        return 2  # Director approval
-    else:
-        return 3  # Executive approval
+def get_approval_level(total_amount: Decimal) -> int:
+    """Determine approval level based on amount thresholds."""
+    if total_amount < Decimal("1000"):
+        return 1
+    if total_amount < Decimal("10000"):
+        return 2
+    return 3
 
 
-# ============== ENDPOINTS ==============
+def _get_po_for_tenant(db: Session, po_id: int, tenant_id: int) -> PurchaseOrder:
+    po = (
+        db.query(PurchaseOrder)
+        .filter(PurchaseOrder.id == po_id, PurchaseOrder.tenant_id == tenant_id)
+        .first()
+    )
+    if po is None:
+        raise HTTPException(status_code=404, detail="Purchase order not found")
+    return po
 
 
-@router.post("/", response_model=dict)
-async def create_purchase_order(
+@router.post("/")
+def create_purchase_order(
     po_data: PurchaseOrderCreate,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(
-        lambda: User(id=1, email="test@example.com")
-    ),  # Replace with actual auth
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("purchase_orders", "create")),
 ):
-    """Create a new purchase order with transactional integrity"""
+    """Create a purchase order for the authenticated user's tenant."""
+    tenant_id = _tenant_id(current_user)
+    vendor = (
+        db.query(Vendor)
+        .filter(Vendor.id == po_data.vendor_id, Vendor.tenant_id == tenant_id)
+        .first()
+    )
+    if vendor is None:
+        raise HTTPException(status_code=404, detail="Vendor not found")
 
-    async with TransactionService.transaction(db):
-        # Generate PO number
-        po_number = await generate_po_number(db)
-
-        # Calculate totals
-        subtotal = sum(item.quantity * item.unit_price for item in po_data.items)
-        tax_amount = subtotal * 0.1  # 10% tax example
-        total_amount = subtotal + tax_amount
-
-        # Determine approval level
+    with TransactionService.transaction(db):
+        po_number = generate_po_number(db)
+        line_totals = [
+            _money(item.quantity * item.unit_price) for item in po_data.items
+        ]
+        subtotal = _money(sum(line_totals, Decimal("0")))
+        tax_amount = _money(subtotal * TAX_RATE)
+        total_amount = _money(subtotal + tax_amount)
         approval_level = get_approval_level(total_amount)
 
-        # Create PO
         po = PurchaseOrder(
-            tenant_id=(
-                current_user.tenant_id if hasattr(current_user, "tenant_id") else 1
-            ),
+            tenant_id=tenant_id,
             po_number=po_number,
-            vendor_id=po_data.vendor_id,
+            vendor_id=vendor.id,
             requester_id=current_user.id,
             subtotal=subtotal,
             tax_amount=tax_amount,
@@ -104,156 +123,146 @@ async def create_purchase_order(
             expected_delivery_date=po_data.expected_delivery_date,
             shipping_address=po_data.shipping_address,
         )
-
         db.add(po)
-        await db.flush()
+        db.flush()
 
-        # Create PO items
-        for item_data in po_data.items:
-            item = PurchaseOrderItem(
-                po_id=po.id,
-                product_id=item_data.product_id,
-                description=item_data.description,
-                quantity=item_data.quantity,
-                unit_price=item_data.unit_price,
-                total_price=item_data.quantity * item_data.unit_price,
+        for item_data, total_price in zip(po_data.items, line_totals, strict=True):
+            db.add(
+                PurchaseOrderItem(
+                    po_id=po.id,
+                    product_id=item_data.product_id,
+                    description=item_data.description,
+                    quantity=item_data.quantity,
+                    unit_price=item_data.unit_price,
+                    total_price=total_price,
+                )
             )
-            db.add(item)
 
-        # Log transaction
-        await TransactionService.log_transaction(
+        TransactionService.log_transaction(
             db=db,
             entity_type="purchase_order",
             entity_id=po.id,
             action="create",
-            new_values={"po_number": po_number, "total_amount": float(total_amount)},
+            new_values={"po_number": po_number, "total_amount": str(total_amount)},
             user_id=current_user.id,
             tenant_id=po.tenant_id,
         )
-
-        return {"id": po.id, "po_number": po_number, "status": po.status}
+        db.flush()
+        return {
+            "id": po.id,
+            "po_number": po_number,
+            "status": po.status,
+            "subtotal": str(subtotal),
+            "tax_amount": str(tax_amount),
+            "total_amount": str(total_amount),
+        }
 
 
 @router.get("/{po_id}")
-async def get_purchase_order(
+def get_purchase_order(
     po_id: int,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(lambda: User(id=1, email="test@example.com")),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("purchase_orders", "read")),
 ):
-    """Get a specific purchase order"""
-
-    result = await db.execute(select(PurchaseOrder).where(PurchaseOrder.id == po_id))
-    po = result.scalar_one_or_none()
-
-    if not po:
-        raise HTTPException(status_code=404, detail="Purchase order not found")
-
-    # Check tenant isolation
-    if hasattr(current_user, "tenant_id") and po.tenant_id != current_user.tenant_id:
-        raise HTTPException(status_code=403, detail="Access denied")
-
+    """Return one purchase order from the caller's tenant only."""
+    tenant_id = _tenant_id(current_user)
+    po = _get_po_for_tenant(db, po_id, tenant_id)
     return {
         "id": po.id,
         "po_number": po.po_number,
         "vendor_id": po.vendor_id,
         "status": po.status,
-        "total_amount": float(po.total_amount),
+        "subtotal": str(po.subtotal),
+        "tax_amount": str(po.tax_amount),
+        "total_amount": str(po.total_amount),
         "approval_level": po.approval_level,
+        "approved_at": po.approved_at,
         "created_at": po.created_at,
     }
 
 
 @router.post("/{po_id}/approve")
-async def approve_purchase_order(
+def approve_purchase_order(
     po_id: int,
     approval_data: PurchaseOrderApprove,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(lambda: User(id=1, email="test@example.com")),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("purchase_orders", "update")),
 ):
-    """Approve or reject a purchase order"""
-
-    async with TransactionService.transaction(db):
-        result = await db.execute(
-            select(PurchaseOrder).where(PurchaseOrder.id == po_id)
-        )
-        po = result.scalar_one_or_none()
-
-        if not po:
-            raise HTTPException(status_code=404, detail="Purchase order not found")
-
-        # Check segregation of duties
-        if po.requester_id == current_user.id:
+    """Approve or reject a purchase order with segregation-of-duties enforcement."""
+    tenant_id = _tenant_id(current_user)
+    with TransactionService.transaction(db):
+        po = _get_po_for_tenant(db, po_id, tenant_id)
+        if not check_segregation_of_duties(db, po.requester_id, current_user.id):
             raise HTTPException(
                 status_code=403,
                 detail="Requester cannot approve their own purchase order",
             )
 
-        # Create approval record
-        approval = POApproval(
-            po_id=po.id,
-            approver_id=current_user.id,
-            level=po.approval_level,
-            status="approved" if approval_data.approved else "rejected",
-            comments=approval_data.comments,
+        now = datetime.now(UTC)
+        db.add(
+            POApproval(
+                po_id=po.id,
+                approver_id=current_user.id,
+                level=po.approval_level,
+                status="approved" if approval_data.approved else "rejected",
+                comments=approval_data.comments,
+                approved_at=now if approval_data.approved else None,
+            )
         )
-        db.add(approval)
 
-        # Update PO status
         if approval_data.approved:
             if po.approval_level <= 1:
                 po.status = "approved"
-                po.approved_at = func.now()
+                po.approved_at = now
+                po.approver_id = current_user.id
             else:
                 po.approval_level -= 1
                 po.status = "pending_approval"
         else:
             po.status = "rejected"
 
-        # Log transaction
-        await TransactionService.log_transaction(
+        TransactionService.log_transaction(
             db=db,
             entity_type="purchase_order",
             entity_id=po.id,
             action="approve",
-            new_values={"status": po.status, "approved_by": current_user.id},
+            new_values={
+                "status": po.status,
+                "approved_by": current_user.id,
+                "approved": approval_data.approved,
+            },
             user_id=current_user.id,
             tenant_id=po.tenant_id,
         )
-
-        return {"id": po.id, "status": po.status, "approval_level": po.approval_level}
+        db.flush()
+        return {
+            "id": po.id,
+            "status": po.status,
+            "approval_level": po.approval_level,
+        }
 
 
 @router.get("/")
-async def list_purchase_orders(
+def list_purchase_orders(
     skip: int = 0,
     limit: int = 100,
     status_filter: str | None = None,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(
-        lambda: User(id=1, email="test@example.com", tenant_id=1)
-    ),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("purchase_orders", "read")),
 ):
-    """List purchase orders with tenant isolation"""
-
-    tenant_id = getattr(current_user, "tenant_id", 1)
-
-    query = select(PurchaseOrder).where(PurchaseOrder.tenant_id == tenant_id)
-
+    """List purchase orders isolated to the caller's tenant."""
+    tenant_id = _tenant_id(current_user)
+    query = db.query(PurchaseOrder).filter(PurchaseOrder.tenant_id == tenant_id)
     if status_filter:
-        query = query.where(PurchaseOrder.status == status_filter)
-
-    query = query.offset(skip).limit(limit)
-
-    result = await db.execute(query)
-    pos = result.scalars().all()
-
+        query = query.filter(PurchaseOrder.status == status_filter)
+    pos = query.order_by(PurchaseOrder.id.desc()).offset(skip).limit(limit).all()
     return [
         {
             "id": po.id,
             "po_number": po.po_number,
             "vendor_id": po.vendor_id,
             "status": po.status,
-            "total_amount": float(po.total_amount),
+            "total_amount": str(po.total_amount),
             "created_at": po.created_at,
         }
         for po in pos

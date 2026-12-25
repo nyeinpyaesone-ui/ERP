@@ -1,11 +1,12 @@
-# Acceptance grading — ERP SOLUTION (phase 4 QA)
+# Acceptance grading — ERP SOLUTION (phase 4 QA → phase 5 fix)
 
 Graded against `ACCEPTANCE.md` using executed GitHub Actions evidence on head
 `57506b08` (PR #215). No tests, builds, migrations, browsers, or containers were run
-locally (host policy: GitHub Actions only).
+locally (host policy: GitHub Actions only). Phase-5 fixes are committed to the working
+tree at `b6797a7f + phase-5 edits` and await a fresh CI run for verification.
 
 **Evidence run:** [CI run 51703600325](https://github.com/nyeinpyaesone-ui/ERP/actions/runs/51703600325)
-on `57506b08` — `completed/success`:
+on `57506b08` — `completed/success` (phase-4 baseline; NOT the phase-5 change set):
 
 | Job | ID | Result |
 |---|---|---|
@@ -22,6 +23,32 @@ on `57506b08` — `completed/success`:
 
 Browser evidence is committed from the run artifact (`qa-browser-evidence-51703600325`)
 to `audits/browser-journey.json` and `audits/screenshots/`.
+
+## Phase 5 fix status (committed, CI evidence pending)
+
+Phase-5 closes the two FAIL criteria (AC-9 backup/restore → CRIT-1, AC-10 deploy config → MAJ-9/MAJ-8/MAJ-10) and all remaining verified majors (MAJ-1…MAJ-7, MAJ-11, MAJ-12). The AC-3/AC-7 PARTIALs carry into phase 5 via the non-admin browser journey and Search contract alignment. No acceptance grade is updated here until a real CI run on the phase-5 head reports green; per host policy nothing is claimed passed without `gh run view` evidence.
+
+| Criterion | Phase-4 grade | Phase-5 change | Phase-5 verdict |
+|---|---|---|---|
+| AC-9 backup/restore | FAIL | `backup.sh`/`restore.sh`/`lib.sh`/`install.sh` rewritten (no `-p` override, dump-fail-nonzero, `.env*`/`ssl/` tarball exclusion, active-color restart, scheduled drill) | pending CI evidence |
+| AC-10 deploy configuration | FAIL | Compose forwards all Settings; QEMU pinned; publish-after-scan `publish-images` job; rollback `rollback-production` job; provenance + semver checks | pending CI evidence |
+| AC-3 route protection | PARTIAL | Browser journey adds non-admin registration → login → `/settings` redirect assertion | pending CI evidence |
+| AC-7 search flow | PARTIAL | `Search.jsx`/`Search.test.jsx` align to API shape (`entity_type`/`entity_id`/`content_preview`) with result links | pending CI evidence |
+
+## Criteria (phase-4 baseline)
+
+- **AC-1 (auth success) — PASS.** ...
+- **AC-2 (auth failure) — PASS.** ...
+- **AC-3 (route protection) — PARTIAL.** ... carries into phase 5.
+- **AC-4 (desktop primary journey) — PASS.** ...
+- **AC-5 (mobile primary journey) — PASS.** ...
+- **AC-6 (internal links) — PASS.** ...
+- **AC-7 (search flow) — PARTIAL.** ... carries into phase 5.
+- **AC-8 (API health and migrations) — PASS.** ...
+- **AC-9 (backup and restore) — FAIL.** → fixed in phase 5, pending CI.
+- **AC-10 (deploy configuration) — FAIL.** → fixed in phase 5, pending CI.
+- **AC-11 (protected API / token clearing) — PASS.** ...
+- **AC-12 (unknown route) — PASS.** ...
 
 ## Criteria
 

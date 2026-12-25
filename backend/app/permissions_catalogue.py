@@ -56,6 +56,7 @@ RESOURCES: tuple[str, ...] = (
     "payments",
     "products",
     "projects",
+    "purchase_orders",
     "reports",
     "search",
     "settings",

@@ -8,7 +8,9 @@
 # (templates/ci-workflow.yml) — it scans commits/history and is the server-side backstop; make it
 # effectively non-bypassable with **required branch protection** ("require status checks before merging").
 repos:
+  # gitleaks-system requires the `gitleaks` binary on PATH (no Go toolchain
+  # needed). Install it from https://github.com/gitleaks/gitleaks/releases.
   - repo: https://github.com/gitleaks/gitleaks
     rev: v8.30.1
     hooks:
-      - id: gitleaks
+      - id: gitleaks-system

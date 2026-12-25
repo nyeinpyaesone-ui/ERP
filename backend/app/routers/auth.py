@@ -88,7 +88,10 @@ def login(
     user.last_login = datetime.now(UTC)
     db.commit()
 
-    token = create_access_token({"sub": str(user.id), "role": user.role})
+    claims = {"sub": str(user.id), "role": user.role}
+    if user.tenant_id is not None:
+        claims["tenant_id"] = user.tenant_id
+    token = create_access_token(claims)
     refresh = create_refresh_token(user.id)
     log_activity(
         db, user_id=user.id, action="user_login", entity_type="user", entity_id=user.id
@@ -115,15 +118,23 @@ def refresh_tokens(body: TokenRefreshRequest, db: Session = Depends(get_db)):
     if user is None or not user.is_active:
         raise HTTPException(status_code=401, detail="Invalid token")
 
-    # Rotate: revoke the refresh token that was just spent.
+    # Rotate: revoke the refresh token that was just spent, and fail closed
+    # when the revocation store cannot persist the write.
     jti = claims.get("jti")
     exp = claims.get("exp")
-    if jti and exp:
-        ttl = int(exp - datetime.now(UTC).timestamp())
-        token_store.revoke(jti, ttl)
+    if not jti or not exp:
+        raise HTTPException(status_code=401, detail="Invalid token")
+    ttl = int(exp - datetime.now(UTC).timestamp())
+    if not token_store.revoke(jti, ttl):
+        raise HTTPException(
+            status_code=503, detail="Token revocation store unavailable"
+        )
 
+    access_claims = {"sub": str(user.id), "role": user.role}
+    if user.tenant_id is not None:
+        access_claims["tenant_id"] = user.tenant_id
     return {
-        "access_token": create_access_token({"sub": str(user.id), "role": user.role}),
+        "access_token": create_access_token(access_claims),
         "token_type": "bearer",
         "refresh_token": create_refresh_token(user.id),
         "user": user,
@@ -140,10 +151,13 @@ def logout(
     claims = decode_token(token, expected_type="access")
     jti = claims.get("jti")
     exp = claims.get("exp")
-    revoked = False
-    if jti and exp:
-        ttl = int(exp - datetime.now(UTC).timestamp())
-        revoked = token_store.revoke(jti, ttl)
+    if not jti or not exp:
+        raise HTTPException(status_code=401, detail="Invalid token")
+    ttl = int(exp - datetime.now(UTC).timestamp())
+    if not token_store.revoke(jti, ttl):
+        raise HTTPException(
+            status_code=503, detail="Token revocation store unavailable"
+        )
     log_activity(
         db,
         user_id=current_user.id,
@@ -151,7 +165,7 @@ def logout(
         entity_type="user",
         entity_id=current_user.id,
     )
-    return {"detail": "Logged out", "revoked": revoked}
+    return {"detail": "Logged out", "revoked": True}
 
 
 @router.get("/me", response_model=UserResponse)

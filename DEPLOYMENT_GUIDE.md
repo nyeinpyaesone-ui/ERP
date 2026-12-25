@@ -128,11 +128,10 @@ There is no `deploy-*`, `rollback` or `logs-*` target — deployment runs from
 # Blue-green deployment
 ./scripts/deploy-blue-green.sh production v1.2.3
 
-# Rollback
-./scripts/rollback.sh production
-
-# Rollback to specific version
+# Rollback (target version is required; also accepts a sha-* image tag)
 ./scripts/rollback.sh production v1.2.2
+# Equivalent direct blue-green rollback:
+./scripts/deploy-blue-green.sh production v1.2.2 --rollback
 
 # SSL setup
 ./scripts/setup-ssl.sh api.yourdomain.com admin@yourdomain.com
@@ -201,7 +200,7 @@ files and read-only Docker Hub pull credentials are configured separately.
 ### Rollback Flow
 
 ```
-1. Identify previous version from .previous_version
+1. Identify previous version from .active_version
         │
         ▼
 2. Start previous environment if not running
@@ -369,7 +368,7 @@ docker exec erp-nginx cat /etc/nginx/conf.d/upstream-active.conf
 ```bash
 # Manual rollback steps
 # 1. Check previous version
-cat /opt/erp-solution/.previous_version
+cat /opt/erp-solution/.active_version
 
 # 2. Check active color
 cat /opt/erp-solution/.active_color

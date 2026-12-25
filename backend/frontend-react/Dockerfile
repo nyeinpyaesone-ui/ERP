@@ -7,7 +7,7 @@
 # produced bundle is architecture-neutral JS/CSS; only the nginx runtime
 # differs per platform, which the manifest list resolves at pull time.
 ###############################################################################
-FROM node:24-alpine AS builder
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS builder
 
 WORKDIR /app
 # Copy the lockfile alongside the manifest so `npm ci` installs exactly the
@@ -19,9 +19,7 @@ RUN npm ci
 COPY . .
 RUN npm run build
 
-FROM nginx:alpine
-# Patch Alpine runtime packages (for example busybox) during image builds.
-RUN apk upgrade --no-cache
+FROM nginx:alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8
 COPY --from=builder /app/dist /usr/share/nginx/html
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 EXPOSE 80

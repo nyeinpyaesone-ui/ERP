@@ -65,8 +65,8 @@ sudo cp /etc/letsencrypt/live/api.yourdomain.com/privkey.pem ./ssl/key.pem
 
 ```bash
 # Pull images
-docker pull powerrangeranikg/erp-solution-backend:latest
-docker pull powerrangeranikg/erp-solution-frontend:latest
+docker pull <docker-hub-namespace>/erp-solution-backend:latest
+docker pull <docker-hub-namespace>/erp-solution-frontend:latest
 
 # Start services
 docker compose -f docker-compose.prod.yml up -d

@@ -20,8 +20,8 @@ This publication workflow does not deploy images and does not replace the Docker
 
 | Secret | Used by | Notes |
 |--------|---------|-------|
-| `DOCKER_PAT_BACKEND` | `ci.yml` → `docker-backend` | Access token scoped to `powerrangeranikg/erp-solution-backend` |
-| `DOCKER_PAT_FRONTEND` | `ci.yml` → `docker-frontend` | Access token scoped to `powerrangeranikg/erp-solution-frontend` |
+| `DOCKER_PAT_BACKEND` | `ci.yml` → `publish-images` | Access token scoped to `<docker-hub-namespace>/erp-solution-backend` |
+| `DOCKER_PAT_FRONTEND` | `ci.yml` → `publish-images` | Access token scoped to `<docker-hub-namespace>/erp-solution-frontend` |
 
 The username is **not** a secret — it is the `DOCKER_USER` repository variable
 (see §2). Separate tokens per image keep a frontend-only push from being able
@@ -31,18 +31,18 @@ Generate a token at <https://hub.docker.com/settings/access/tokens>.
 
 ### SSH deploys — `ci.yml` deploy jobs
 
-| Secret | Used by | Notes |
-|--------|---------|-------|
-| `STAGING_SSH_PRIVATE_KEY` | `deploy-staging` | Staging-only deploy key |
-| `PRODUCTION_SSH_PRIVATE_KEY` | `deploy-production` | Production-only deploy key |
-| `STAGING_USER` | `deploy-staging` | SSH user on the staging host |
-| `STAGING_HOST` | `deploy-staging` | Staging hostname or IP |
-| `STAGING_KNOWN_HOSTS` | `deploy-staging` | **Required.** Pinned host keys |
-| `PRODUCTION_USER` | `deploy-production` | SSH user on the production host |
-| `PRODUCTION_HOST` | `deploy-production` | Production hostname or IP |
-| `PRODUCTION_KNOWN_HOSTS` | `deploy-production` | **Required.** Pinned host keys |
+| Environment | Secret | Used by | Notes |
+|-------------|--------|---------|-------|
+| `staging` | `STAGING_SSH_PRIVATE_KEY` | `deploy-staging` | Staging-only deploy key |
+| `staging` | `STAGING_USER` | `deploy-staging` | SSH user on the staging host |
+| `staging` | `STAGING_HOST` | `deploy-staging` | Staging hostname or IP |
+| `staging` | `STAGING_KNOWN_HOSTS` | `deploy-staging` | **Required.** Pinned host keys |
+| `production` | `PRODUCTION_SSH_PRIVATE_KEY` | `deploy-production` | Production-only deploy key |
+| `production` | `PRODUCTION_USER` | `deploy-production` | SSH user on the production host |
+| `production` | `PRODUCTION_HOST` | `deploy-production` | Production hostname or IP |
+| `production` | `PRODUCTION_KNOWN_HOSTS` | `deploy-production` | **Required.** Pinned host keys |
 
-Environment isolation — use separate staging and production SSH keys. **These secrets must currently be repository-level Actions secrets** because the `config` job detects their presence before either deploy job starts; environment-scoped secrets are not visible to that detector. The deploy jobs still use the `staging` and `production` GitHub Environments for branch/tag policies and any configured approval rules. Neither a main push nor a release-tag push deploys automatically: operators must manually dispatch `CI` with `deploy_staging=true` on `main` or `deploy_production=true` on a `v*` tag.
+Environment isolation — use separate staging and production SSH keys. These secrets are **environment-scoped** (Settings → Environments → `staging` / `production` → Secrets), so only jobs declaring that environment can read them. The unprotected `config` job reads the non-secret repository variables `STAGING_CONFIGURED` / `PRODUCTION_CONFIGURED` to decide whether deploy jobs may run. Add at least one required reviewer to `production`; the bootstrapper refuses to finish without one. Neither a main push nor a release-tag push deploys automatically: operators must manually dispatch `CI` with `deploy_staging=true` on `main` or `deploy_production=true` on a `v*` tag.
 
 Remote registry access — the deploy workflow pulls both Docker Hub images on the target host over SSH. Provision a read-only Docker Hub credential on each host (`docker login` for the configured namespace) and verify it can pull both `erp-solution-backend` and `erp-solution-frontend`. CI push tokens are not sent to the servers.
 
@@ -65,11 +65,26 @@ ssh-keyscan -H erp.example.com   > /tmp/production_known_hosts
 
 Then add them as secrets (see §4). Rotate if a host key ever changes.
 
+### Notifications (optional)
+
+Used by `ci.yml` deploy/rollback jobs and `.github/workflows/monitoring.yml`.
+Store these as **repository-level** secrets so the scheduled monitoring job
+(which does not declare an environment) can read them. Leave them unset to
+keep notification output in the workflow log only.
+
+| Secret | Used by | Notes |
+|--------|---------|-------|
+| `SLACK_WEBHOOK_URL` | deploy jobs, monitoring | Incoming webhook URL |
+| `DISCORD_WEBHOOK_URL` | deploy jobs, monitoring | Incoming webhook URL |
+| `TEAMS_WEBHOOK_URL` | deploy jobs, monitoring | Incoming webhook URL |
+| `EMAIL_RECIPIENTS` | deploy jobs, monitoring | Requires `sendmail`/`mail` on the runner |
+
 ### Security scanning
 
 No secret is needed. Container scanning runs via **Trivy** inside `ci.yml`
-(the `security` job, gated on the Docker Hub push capability) and uploads
-SARIF to GitHub code scanning. The former `snyk-container.yml` workflow and
+(the `security` job) against locally loaded images on every event, before
+`publish-images` pushes any tag. It uploads SARIF to GitHub code scanning on
+non-PR runs. The former `snyk-container.yml` workflow and
 its `SNYK_TOKEN` dependency were removed — Trivy is the only container
 scanner.
 
@@ -86,9 +101,11 @@ Variables are not secret — they are safe to read in logs and to use in
 
 | Variable | Used by | Value |
 |----------|---------|-------|
-| `DOCKER_USER` | `ci.yml`, `release.yml` | Docker Hub namespace, e.g. `powerrangeranikg` |
+| `DOCKER_USER` | `ci.yml`, `release.yml` | Docker Hub namespace, e.g. `<docker-hub-namespace>` |
 | `STAGING_DOMAIN` | `deploy-staging` | Staging hostname for deployment links |
 | `PRODUCTION_DOMAIN` | `deploy-production` | Production hostname for deployment links |
+| `STAGING_CONFIGURED` | `ci.yml` → `config` | `true` once staging environment secrets are provisioned |
+| `PRODUCTION_CONFIGURED` | `ci.yml` → `config` | `true` once production environment secrets and reviewers are provisioned |
 
 If `DOCKER_USER` or either Docker Hub push token is unset, images are built locally under the non-published `local` namespace and are not pushed; deploy jobs are skipped. `DOCKER_USER` must be a lowercase Docker Hub namespace. Staging deploys the immutable `sha-*` tag from that build by default. Production deploys the version tag (`v*`).
 
@@ -126,8 +143,8 @@ bash scripts/configure-github-actions.sh
 ```
 
 The script requires `gh`, `jq`, and `ssh-keygen`, and asks for the actual domains, hostnames, SSH users, token-file paths,
-private-key paths, and pinned `known_hosts` paths. It defaults the Docker Hub
-namespace to `powerrangeranikg` (confirm it at the prompt). It refuses shared
+private-key paths, and pinned `known_hosts` paths. It requires an explicit Docker Hub
+namespace at the prompt (there is no personal-account default). It refuses shared
 staging/production hosts and requires unencrypted dedicated SSH keys because
 the current ssh-agent workflow has no passphrase input. It also rejects the `root` SSH account; create dedicated deploy users with only the directory and Docker permissions required by the deployment. Verify host key
 fingerprints out-of-band before providing the `known_hosts` files.
@@ -138,15 +155,17 @@ For manual or non-interactive setup, the equivalent commands are:
 
 gh secret set DOCKER_PAT_BACKEND < /secure/path/docker-backend-push-token.txt
 gh secret set DOCKER_PAT_FRONTEND < /secure/path/docker-frontend-push-token.txt
-gh secret set STAGING_SSH_PRIVATE_KEY < /secure/path/staging_deploy_key
-gh secret set PRODUCTION_SSH_PRIVATE_KEY < /secure/path/production_deploy_key
-gh secret set STAGING_KNOWN_HOSTS < /secure/path/staging_known_hosts
-gh secret set PRODUCTION_KNOWN_HOSTS < /secure/path/production_known_hosts
-gh secret set STAGING_HOST --body "<staging-host>"
-gh secret set STAGING_USER --body "<staging-user>"
-gh secret set PRODUCTION_HOST --body "<production-host>"
-gh secret set PRODUCTION_USER --body "<production-user>"
+gh secret set STAGING_SSH_PRIVATE_KEY --env staging < /secure/path/staging_deploy_key
+gh secret set PRODUCTION_SSH_PRIVATE_KEY --env production < /secure/path/production_deploy_key
+gh secret set STAGING_KNOWN_HOSTS --env staging < /secure/path/staging_known_hosts
+gh secret set PRODUCTION_KNOWN_HOSTS --env production < /secure/path/production_known_hosts
+gh secret set STAGING_HOST --env staging --body "<staging-host>"
+gh secret set STAGING_USER --env staging --body "<staging-user>"
+gh secret set PRODUCTION_HOST --env production --body "<production-host>"
+gh secret set PRODUCTION_USER --env production --body "<production-user>"
 gh variable set DOCKER_USER --body "<docker-hub-namespace>"
+gh variable set STAGING_CONFIGURED --body "true"
+gh variable set PRODUCTION_CONFIGURED --body "true"
 ```
 
 ## 5. Target-host runtime configuration
@@ -190,10 +209,7 @@ step. The bootstrapper ensures these deployment-ref policies:
 | `staging` | selected branches → `main` only | staging deploy is an explicit workflow dispatch on main |
 | `production` | selected tags → `v*` only | production deploy is an explicit workflow dispatch on a release tag |
 
-The policies are fail-closed: no other ref can create a deployment. No required reviewers are configured by the bootstrapper because reviewer
-identities must be selected by a repository administrator. Add at least one
-required reviewer to the `production` environment before enabling production
-deploys if your release policy requires independent approval.
+The policies are fail-closed: no other ref can create a deployment. The bootstrapper verifies that the `production` environment has at least one required reviewer and refuses to complete if it does not; add the reviewer in GitHub Settings → Environments → `production` before running it. Production release deploys additionally require a semver tag on a commit reachable from `main` with a successful `main` CI run.
 
 The `copilot` environment is auto-created by GitHub Copilot's coding agent —
 leave it alone. Do not create environments named after tools (`Docker` etc.);

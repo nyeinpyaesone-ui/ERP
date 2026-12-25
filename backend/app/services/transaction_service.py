@@ -1,10 +1,10 @@
 import logging
 import uuid
-from contextlib import asynccontextmanager
-from datetime import datetime
+from contextlib import contextmanager
+from datetime import UTC, datetime
 
 from sqlalchemy.exc import OperationalError, SQLAlchemyError
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session
 
 from app.models import TransactionLog
 
@@ -12,114 +12,106 @@ logger = logging.getLogger(__name__)
 
 
 class TransactionService:
-    """Manage database transactions with proper error handling and audit logging"""
+    """Synchronous transaction helper with audit logging."""
 
     @staticmethod
-    @asynccontextmanager
-    async def transaction(db: AsyncSession):
-        """Context manager for database transactions with automatic rollback on error"""
+    @contextmanager
+    def transaction(db: Session):
+        """Commit on success and roll back on any error."""
         try:
-            async with db.begin():
-                yield db
-        except SQLAlchemyError as e:
-            logger.error(f"Transaction failed: {str(e)}")
-            await db.rollback()
+            yield db
+            db.commit()
+        except SQLAlchemyError as exc:
+            db.rollback()
+            logger.error("Transaction failed: %s", exc)
             raise
-        except Exception as e:
-            logger.error(f"Unexpected error in transaction: {str(e)}")
-            await db.rollback()
+        except Exception as exc:
+            db.rollback()
+            logger.error("Unexpected error in transaction: %s", exc)
             raise
 
     @staticmethod
-    async def execute_atomic(db: AsyncSession, operations: list):
-        """Execute multiple operations atomically"""
-        async with db.begin():
-            try:
-                results = []
-                for op in operations:
-                    result = await op(db)
-                    results.append(result)
-                return results
-            except Exception as e:
-                await db.rollback()
-                logger.error(f"Atomic operation failed: {str(e)}")
-                raise
+    def execute_atomic(db: Session, operations: list):
+        """Execute callables atomically in a single transaction."""
+        with TransactionService.transaction(db):
+            return [operation(db) for operation in operations]
 
     @staticmethod
-    async def retry_on_deadlock(db: AsyncSession, func, max_retries: int = 3):
-        """Retry operation on deadlock detection"""
+    def retry_on_deadlock(db: Session, func, max_retries: int = 3):
+        """Retry a callable when PostgreSQL reports a deadlock."""
         for attempt in range(max_retries):
             try:
-                async with db.begin():
-                    return await func(db)
-            except OperationalError as e:
-                if "deadlock" in str(e).lower() and attempt < max_retries - 1:
+                result = func(db)
+                db.commit()
+                return result
+            except OperationalError as exc:
+                db.rollback()
+                if "deadlock" in str(exc).lower() and attempt < max_retries - 1:
                     logger.warning(
-                        f"Deadlock detected, retrying... ({attempt + 1}/{max_retries})"
+                        "Deadlock detected, retrying... (%s/%s)",
+                        attempt + 1,
+                        max_retries,
                     )
-                    await db.rollback()
                     continue
                 raise
 
     @staticmethod
-    async def log_transaction(
-        db: AsyncSession,
+    def log_transaction(
+        db: Session,
         entity_type: str,
         entity_id: int,
         action: str,
-        old_values: dict = None,
-        new_values: dict = None,
-        user_id: int = None,
-        tenant_id: int = None,
+        old_values: dict | None = None,
+        new_values: dict | None = None,
+        user_id: int | None = None,
+        tenant_id: int | None = None,
         status: str = "completed",
-        error_message: str = None,
-    ):
-        """Log a transaction for audit purposes"""
-        transaction_id = f"{entity_type}_{entity_id}_{datetime.utcnow().isoformat()}_{uuid.uuid4().hex[:8]}"
-
-        log_entry = TransactionLog(
-            transaction_id=transaction_id,
-            entity_type=entity_type,
-            entity_id=entity_id,
-            action=action,
-            old_values=old_values,
-            new_values=new_values,
-            user_id=user_id,
-            tenant_id=tenant_id,
-            status=status,
-            error_message=error_message,
+        error_message: str | None = None,
+    ) -> str:
+        """Add an audit-log record and return its generated transaction id."""
+        transaction_id = (
+            f"{entity_type}_{entity_id}_"
+            f"{datetime.now(UTC).isoformat()}_{uuid.uuid4().hex[:8]}"
         )
-
-        db.add(log_entry)
-        await db.flush()
-
+        db.add(
+            TransactionLog(
+                transaction_id=transaction_id,
+                entity_type=entity_type,
+                entity_id=entity_id,
+                action=action,
+                old_values=old_values,
+                new_values=new_values,
+                user_id=user_id,
+                tenant_id=tenant_id,
+                status=status,
+                error_message=error_message,
+            )
+        )
+        db.flush()
         return transaction_id
 
 
 class CompensationTransaction:
-    """Handle distributed transactions with compensation pattern"""
+    """Compensating-transaction helper kept in sync with ``Session``."""
 
-    def __init__(self, db: AsyncSession):
+    def __init__(self, db: Session):
         self.db = db
         self.compensations = []
         self.logger = logging.getLogger(__name__)
 
-    async def add_operation(self, operation, compensation):
-        """Add operation and its compensation function"""
+    def add_operation(self, operation, compensation):
+        """Run an operation and remember its compensation."""
         try:
-            await operation()
+            operation()
             self.compensations.append(compensation)
         except Exception:
-            await self.rollback()
+            self.rollback()
             raise
 
-    async def rollback(self):
-        """Execute compensations in reverse order"""
+    def rollback(self):
+        """Run compensations in reverse order without masking the first error."""
         for compensation in reversed(self.compensations):
             try:
-                await compensation()
-            except Exception as e:
-                self.logger.error(f"Compensation failed: {str(e)}")
-                # Continue with other compensations - don't raise
-                # Alert admins - manual intervention may be needed
-                pass
+                compensation()
+            except Exception as exc:
+                self.logger.error("Compensation failed: %s", exc)

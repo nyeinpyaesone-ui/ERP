@@ -26,20 +26,25 @@ def test_revoke_rejects_empty_jti_and_non_positive_ttl(
     from_url.assert_not_called()
 
 
-def test_get_disables_redis_after_one_failed_connection(
+def test_get_backs_off_then_recovers_after_one_failed_connection(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    client = Mock()
-    client.ping.side_effect = ConnectionError("offline")
-    from_url = Mock(return_value=client)
+    bad = Mock()
+    bad.ping.side_effect = ConnectionError("offline")
+    good = Mock()
+    from_url = Mock(side_effect=[bad, good])
     monkeypatch.setattr(token_store.redis_lib, "from_url", from_url)
+    monkeypatch.setattr(token_store.time, "monotonic", lambda: 100.0)
 
     assert token_store._get() is None
+    assert token_store._disabled_until == 105.0
     assert token_store._get() is None
     assert token_store.revoke("jti", 10) is False
-
     from_url.assert_called_once()
-    assert token_store._disabled is True
+
+    monkeypatch.setattr(token_store.time, "monotonic", lambda: 105.1)
+    assert token_store._get() is good
+    assert from_url.call_count == 2
 
 
 def test_revoke_sets_expiring_key(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -59,7 +64,7 @@ def test_revoke_failure_disables_redis(monkeypatch: pytest.MonkeyPatch) -> None:
     assert token_store.revoke("abc", 30) is False
 
     assert token_store._client is None
-    assert token_store._disabled is True
+    assert token_store._disabled_until > 0
 
 
 def test_is_revoked_handles_empty_key_and_existing_key(
@@ -81,4 +86,4 @@ def test_is_revoked_failure_disables_redis(monkeypatch: pytest.MonkeyPatch) -> N
 
     assert token_store.is_revoked("abc") is False
     assert token_store._client is None
-    assert token_store._disabled is True
+    assert token_store._disabled_until > 0

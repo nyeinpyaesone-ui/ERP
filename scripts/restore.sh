@@ -61,7 +61,15 @@ case "${ENVIRONMENT}" in
 esac
 
 if [ "${LATEST}" = true ]; then
-    BACKUP_DIR="$(find "${ERP_DIR}/backups" -mindepth 1 -maxdepth 1 -type d -name 'erp_backup_*' 2>/dev/null | sort | tail -n1 || true)"
+    # Only complete, non-empty backups for the requested environment qualify.
+    find "${ERP_DIR}/backups" -mindepth 1 -maxdepth 1 -type d \
+        -name "erp_backup_${ENVIRONMENT}_*" 2>/dev/null |
+        sort |
+        while IFS= read -r candidate; do
+            [ -s "${candidate}/database.sql" ] && printf '%s\n' "${candidate}"
+        done > "${TMPDIR:-/tmp}/erp-restore-candidates.$$" || true
+    BACKUP_DIR="$(tail -n1 "${TMPDIR:-/tmp}/erp-restore-candidates.$$" 2>/dev/null || true)"
+    rm -f "${TMPDIR:-/tmp}/erp-restore-candidates.$$"
 fi
 if [ -z "${BACKUP_DIR}" ] || [ ! -d "${BACKUP_DIR}" ]; then
     erp_die "Backup directory not found. Pass a backup dir or --latest."
@@ -73,9 +81,19 @@ SOURCE_ARCHIVE="${BACKUP_DIR}/source_code.tar.gz"
 grep -q 'PostgreSQL database dump' "${DUMP_FILE}" \
     || erp_die "database.sql does not look like a pg_dump SQL file: ${DUMP_FILE}"
 if [ -f "${SOURCE_ARCHIVE}" ]; then
-    if tar -tzf "${SOURCE_ARCHIVE}" 2>/dev/null | grep -Eq '(^|/)\.env(\.|$)|(^|/)ssl/|privkey\.pem$'; then
+    # List to a file first: `tar | grep -q` exits early on a match, tar then
+    # receives SIGPIPE, and pipefail turns a successful check into a failure on
+    # large archives.
+    listing_file="${TMPDIR:-/tmp}/erp-restore-tar-list.$$"
+    trap 'rm -f "${listing_file}"' EXIT
+    if ! tar -tzf "${SOURCE_ARCHIVE}" > "${listing_file}" 2>/dev/null; then
+        erp_die "source_code.tar.gz is not a valid tar archive"
+    fi
+    if grep -Eq '(^|/)\.env(\.|$)|(^|/)ssl/|privkey\.pem$' "${listing_file}"; then
         erp_die "source_code.tar.gz contains secret-bearing files (.env*/ssl/private keys)"
     fi
+    rm -f "${listing_file}"
+    trap - EXIT
 fi
 
 if [ "${CHECK_ONLY}" = true ]; then
@@ -108,7 +126,7 @@ TARGET="${TARGET_DB:-${DB_NAME}}"
 case "${DB_USER}" in *[!A-Za-z0-9_]*|'') erp_die "Invalid DB_USER" ;; esac
 case "${TARGET}" in *[!A-Za-z0-9_]*|'') erp_die "Invalid database name" ;; esac
 
-RECREATE=false
+IN_PLACE=false
 if [ -n "${TARGET_DB}" ]; then
     # Restore drill into a separate database; leave the production DB online.
     compose exec -T postgres psql -U "${DB_USER}" -d postgres -v ON_ERROR_STOP=1 \
@@ -118,7 +136,7 @@ else
     # In-place restore: stop both colours first so no app writes during restore.
     compose stop backend frontend >/dev/null 2>&1 || true
     compose --profile blue-green stop backend-green frontend-green >/dev/null 2>&1 || true
-    RECREATE=true
+    IN_PLACE=true
     compose exec -T postgres psql -U "${DB_USER}" -d postgres -v ON_ERROR_STOP=1 \
         -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '${TARGET}' AND pid <> pg_backend_pid();" \
         -c "DROP DATABASE IF EXISTS \"${TARGET}\";" \
@@ -128,11 +146,38 @@ fi
 erp_step "Restoring ${DUMP_FILE} into database ${TARGET}"
 compose exec -T postgres psql -U "${DB_USER}" -d "${TARGET}" -v ON_ERROR_STOP=1 < "${DUMP_FILE}"
 
-if [ "${RECREATE}" = true ]; then
+erp_step "Verifying restored database is populated"
+table_count="$(compose exec -T postgres psql -U "${DB_USER}" -d "${TARGET}" -Atq \
+    -c "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE';" 2>/dev/null | tr -d '[:space:]' || true)"
+case "${table_count}" in
+    ''|*[!0-9]*) erp_die "Restore verification failed: could not count restored tables" ;;
+esac
+if [ "${table_count}" -lt 1 ]; then
+    erp_die "Restore verification failed: database ${TARGET} has no tables"
+fi
+alembic_version="$(compose exec -T postgres psql -U "${DB_USER}" -d "${TARGET}" -Atq \
+    -c "SELECT count(*) FROM alembic_version;" 2>/dev/null | tr -d '[:space:]' || true)"
+case "${alembic_version}" in
+    ''|*[!0-9]*) erp_die "Restore verification failed: alembic_version table is missing or unreadable" ;;
+esac
+if [ "${alembic_version}" -lt 1 ]; then
+    erp_die "Restore verification failed: no migration revision recorded in ${TARGET}"
+fi
+erp_success "Restore verified: ${table_count} tables, migration revision present"
+
+if [ "${IN_PLACE}" = true ]; then
     erp_step "Running Alembic migrations after restore"
     compose run --rm --no-deps backend alembic upgrade head
     erp_step "Restarting application services"
-    compose up -d backend frontend
+    active_color="$(cat "${ERP_DIR}/.active_color" 2>/dev/null || echo blue)"
+    case "${active_color}" in
+        green)
+            compose --profile blue-green up -d backend-green frontend-green
+            ;;
+        *)
+            compose up -d backend frontend
+            ;;
+    esac
 fi
 
 erp_success "Restore complete (${BACKUP_DIR} -> ${TARGET})"

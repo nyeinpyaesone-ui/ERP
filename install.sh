@@ -459,7 +459,7 @@ setup_certbot_renewal() {
     cat > /etc/cron.d/erp-certbot-renewal <<EOF
 # Renew the ERP Solution certificate and reload the proxy.
 # Managed by install.sh. Certificates live in ${ERP_DIR}/ssl/live/${domain}
-0 3 * * * root certbot renew --quiet --deploy-hook "cp -f /etc/letsencrypt/live/${domain}/fullchain.pem ${ERP_SSL_DIR}/live/${domain}/fullchain.pem && cp -f /etc/letsencrypt/live/${domain}/privkey.pem ${ERP_SSL_DIR}/live/${domain}/privkey.pem && chmod 600 ${ERP_SSL_DIR}/live/${domain}/*.pem && docker exec erp-nginx nginx -s reload"
+0 3 * * * root certbot renew --quiet --deploy-hook "cp -f '/etc/letsencrypt/live/${domain}/fullchain.pem' '${ERP_SSL_DIR}/live/${domain}/fullchain.pem' && cp -f '/etc/letsencrypt/live/${domain}/privkey.pem' '${ERP_SSL_DIR}/live/${domain}/privkey.pem' && chmod 600 '${ERP_SSL_DIR}/live/${domain}'/*.pem && docker exec erp-nginx nginx -s reload"
 EOF
     chmod 644 /etc/cron.d/erp-certbot-renewal
     erp_success "Renewal scheduled daily at 03:00"
@@ -487,7 +487,11 @@ verify_deployment() {
 
     local ready=false
     local target
-    for target in "${scheme}://${host}/health" "http://127.0.0.1/health"; do
+    local -a targets=("${scheme}://${host}/health" "http://127.0.0.1/health")
+    if [ -n "${domain}" ] && [ "${TLS_ACTIVE}" = true ]; then
+        targets=("https://api.${domain}/health" "https://app.${domain}/health" "http://127.0.0.1/health")
+    fi
+    for target in "${targets[@]}"; do
         if curl -fsS --max-time 10 "${target}" >/dev/null 2>&1; then
             erp_success "Reachable: ${target}"
             ready=true
@@ -517,8 +521,8 @@ setup_backup_schedule() {
 # ERP SOLUTION automated backup + weekly restore drill (managed by install.sh)
 SHELL=/bin/bash
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-0 2 * * * root cd ${ERP_DIR} && ./scripts/backup.sh ${ERP_DIR}/backups production >> ${ERP_DIR}/logs/backup.log 2>&1
-30 3 * * 0 root cd ${ERP_DIR} && ./scripts/restore.sh --latest production --database erp_restore_drill >> ${ERP_DIR}/logs/restore-drill.log 2>&1
+0 2 * * * root cd "${ERP_DIR}" && ./scripts/backup.sh "${ERP_DIR}/backups" production >> "${ERP_DIR}/logs/backup.log" 2>&1
+30 3 * * 0 root cd "${ERP_DIR}" && ./scripts/restore.sh --latest production --database erp_restore_drill >> "${ERP_DIR}/logs/restore-drill.log" 2>&1
 EOF
     chmod 644 /etc/cron.d/erp-backup
     erp_success "Backup schedule installed (daily 02:00, restore drill Sundays 03:30)"

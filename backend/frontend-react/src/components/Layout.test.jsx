@@ -11,7 +11,7 @@ function Location() {
 }
 
 it('renders route content passed by the application router', () => {
-  useAuth.mockReturnValue({ user: { name: 'Alex', email: 'alex@example.com' }, logout: vi.fn() })
+  useAuth.mockReturnValue({ user: { full_name: 'Alex', email: 'alex@example.com' }, logout: vi.fn() })
   render(
     <MemoryRouter initialEntries={['/crm']}>
       <Layout><h1>CRM route content</h1></Layout>
@@ -23,7 +23,7 @@ it('renders route content passed by the application router', () => {
 })
 
 it('renders nested route content through Outlet when children are not supplied', () => {
-  useAuth.mockReturnValue({ user: { name: 'Alex' }, logout: vi.fn() })
+  useAuth.mockReturnValue({ user: { full_name: 'Alex' }, logout: vi.fn() })
   render(
     <MemoryRouter initialEntries={['/crm']}>
       <Routes>
@@ -40,7 +40,7 @@ it('renders nested route content through Outlet when children are not supplied',
 })
 
 it('exposes accessible mobile navigation controls and active route state', () => {
-  useAuth.mockReturnValue({ user: { name: 'Alex' }, logout: vi.fn() })
+  useAuth.mockReturnValue({ user: { full_name: 'Alex' }, logout: vi.fn() })
   render(
     <MemoryRouter initialEntries={['/crm']}>
       <Layout />
@@ -59,7 +59,7 @@ it('exposes accessible mobile navigation controls and active route state', () =>
 
 it('logs out through auth context, closes the menu and navigates to login', () => {
   const logout = vi.fn()
-  useAuth.mockReturnValue({ user: { name: 'Alex', email: 'alex@example.com' }, logout })
+  useAuth.mockReturnValue({ user: { full_name: 'Alex', email: 'alex@example.com' }, logout })
   render(<MemoryRouter initialEntries={['/crm']}><Layout /><Location /></MemoryRouter>)
   fireEvent.click(screen.getByRole('button', { name: /Alex/ }))
   expect(screen.getByRole('region', { name: 'User account options' })).toBeInTheDocument()

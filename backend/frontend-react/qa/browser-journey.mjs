@@ -73,12 +73,15 @@ try {
     ),
     page.click('button[type="submit"]'),
   ]);
-  await page.waitForTimeout(300);
-  await page.waitForLoadState('domcontentloaded').catch(() => {});
-  await page.waitForSelector('input[type="email"]', { timeout: 15000 });
+  const invalidError = page.getByText(/Invalid credentials|Account disabled|Authentication failed/i);
+  await invalidError.waitFor({ timeout: 15000 }).catch(() => {});
   const tokenAfterInvalid = await page.evaluate(() => localStorage.getItem('token'));
   report.checks.invalidLoginStatus = invalidResponse.status();
-  report.checks.invalidLoginRejected = invalidResponse.status() === 401 && tokenAfterInvalid === null;
+  report.checks.invalidLoginErrorVisible = await invalidError.isVisible().catch(() => false);
+  report.checks.invalidLoginRejected =
+    invalidResponse.status() === 401 &&
+    tokenAfterInvalid === null &&
+    report.checks.invalidLoginErrorVisible;
 
   // AC-1: valid superadmin login.
   await page.fill('input[type="email"]', email);
@@ -186,6 +189,31 @@ try {
     .evaluate((el) => el.getBoundingClientRect().left >= 0);
   await mobileShot('dashboard-nav-open');
   await mobilePage.click('button[aria-label="Dismiss navigation drawer"]');
+  await mobilePage
+    .waitForFunction(
+      () => {
+        const drawer = document.querySelector('aside#primary-navigation');
+        const toggle = document.querySelector('button[aria-label="Open navigation menu"]');
+        return (
+          drawer !== null &&
+          drawer.getBoundingClientRect().right <= 0 &&
+          toggle?.getAttribute('aria-expanded') === 'false'
+        );
+      },
+      null,
+      { timeout: 5000 }
+    )
+    .catch(() => {});
+  report.checks.mobileNavCloses = await mobilePage.evaluate(() => {
+    const drawer = document.querySelector('aside#primary-navigation');
+    const toggle = document.querySelector('button[aria-label="Open navigation menu"]');
+    return (
+      drawer !== null &&
+      drawer.getBoundingClientRect().right <= 0 &&
+      toggle?.getAttribute('aria-expanded') === 'false'
+    );
+  });
+  await mobileShot('dashboard-nav-closed');
 
   for (const item of primaryPages) {
     const response = await mobilePage.goto(`${baseUrl}${item.path}`, { waitUntil: 'domcontentloaded' });
@@ -201,6 +229,40 @@ try {
   report.checks.mobileNoHorizontalOverflow = !overflow;
   await mobileContext.close();
 
+  // AC-3: a non-admin user must be redirected away from admin-only routes.
+  const nonAdminContext = await browser.newContext({
+    viewport: { width: 1280, height: 800 },
+  });
+  const nonAdminPage = await nonAdminContext.newPage();
+  const nonAdminEmail = `qa-user-${Date.now()}@example.com`;
+  const nonAdminPassword = 'qa-non-admin-password-123';
+  const registerResponse = await nonAdminPage.request.post(`${baseUrl}/api/v1/auth/register`, {
+    data: { email: nonAdminEmail, password: nonAdminPassword, full_name: 'QA Non Admin' },
+  });
+  report.checks.nonAdminRegistered = registerResponse.ok();
+  if (registerResponse.ok()) {
+    await nonAdminPage.goto(`${baseUrl}/login`, { waitUntil: 'domcontentloaded' });
+    await nonAdminPage.waitForSelector('input[type="email"]', { timeout: 15000 });
+    await nonAdminPage.fill('input[type="email"]', nonAdminEmail);
+    await nonAdminPage.fill('input[type="password"]', nonAdminPassword);
+    await nonAdminPage.click('button[type="submit"]');
+    await nonAdminPage.waitForSelector('h1:has-text("Dashboard")', { timeout: 20000 });
+    await nonAdminPage.goto(`${baseUrl}/settings`, { waitUntil: 'domcontentloaded' });
+    await nonAdminPage
+      .waitForFunction(() => window.location.pathname === '/', null, { timeout: 10000 })
+      .catch(() => {});
+    report.checks.nonAdminRedirectedFromSettings =
+      new URL(nonAdminPage.url()).pathname === '/' &&
+      (await nonAdminPage.locator('h1:has-text("Dashboard")').count()) > 0;
+    await nonAdminPage.screenshot({
+      path: path.join(screenshotsDir, 'desktop-non-admin-redirect.png'),
+      fullPage: true,
+    });
+  } else {
+    report.checks.nonAdminRedirectedFromSettings = false;
+  }
+  await nonAdminContext.close();
+
   await browserContext.close();
 } finally {
   await browser.close();
@@ -210,11 +272,13 @@ report.checks.allPrimaryPagesLoaded = Object.keys(report.links).length > 0;
 fs.writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`);
 
 const failures = [];
-if (!report.checks.invalidLoginRejected) failures.push('invalid credentials were accepted or stored a token');
+if (!report.checks.invalidLoginRejected) failures.push('invalid credentials were accepted, stored a token, or showed no error');
+if (!report.checks.nonAdminRedirectedFromSettings) failures.push('non-admin user was not redirected away from /settings');
 if (!report.checks.validLogin) failures.push('valid login did not store a token');
 if (!report.checks.internalLinks200) failures.push(`broken internal links: ${JSON.stringify(report.checks.brokenLinks)}`);
 if (!report.checks.searchExposesResultsOrEmpty) failures.push('search did not show results or empty state');
 if (!report.checks.mobileNavOpens) failures.push('mobile navigation did not open');
+if (!report.checks.mobileNavCloses) failures.push('mobile navigation did not close after dismissal');
 if (!report.checks.mobileNoHorizontalOverflow) failures.push('mobile page has horizontal overflow');
 if (!report.checks.unknownRouteRedirectsHome) failures.push('unknown route did not redirect home');
 

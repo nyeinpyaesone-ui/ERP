@@ -1,12 +1,32 @@
 # Verified findings — ERP SOLUTION (phase 4 QA)
 
-## Summary: 1 critical (verified) · 12 major · 14 minor · (dropped: 0 fabricated, 0 unverified; 2 duplicate findings merged)
+## Summary: 1 critical (fixed, pending CI evidence) · 12 major (fixed, pending CI evidence) · 14 minor (fixed, pending CI evidence)
 
 Scope: branch `opencode/workspace` vs `origin/main`, checked against the live tree at
 `.ship/context/5750ab6f9a0a/4-qa.yml` (commit `c5a19efc`, worktree dirty). Every kept
 finding below was re-read in the current source and has a concrete repro/condition.
 No tests, linters, builds, migrations, dev servers or containers were executed (host
 policy: GitHub Actions only). No secret values are reproduced.
+
+## Phase 5 fix status (fix applied, CI evidence pending)
+
+| ID | Finding | Fix applied | Gate predicate |
+|----|---------|-------------|----------------|
+| CRIT-1 | Backups never taken / restore broken / tarball leaks secrets | `backup.sh`, `restore.sh`, `lib.sh`, `install.sh` rewritten (no `-p` override, `erp_load_env`, dump-fail-nonzero, `.env*`/`ssl/` tarball exclusion, active-color restart, scheduled backup/restore drill) | pending CI |
+| MAJ-1 | `purchase_orders.py`/`transaction_service.py` unimportable / async DB API | five ORM models added, sync `Session` port, router mounted with `require_permission`, tz-aware UTC | pending CI |
+| MAJ-2 | Migration 009 five tables, no ORM models → autogenerate `DROP TABLE` | models added matching 009; `check_009_models.py` drift check wired into CI quality | pending CI |
+| MAJ-3 | `TenancyMiddleware` unregistered / crashes on sync `get_db` / trusts headers | `middleware/tenancy.py` deleted; tenant resolved from authenticated principal; no reader of `X-Tenant-ID` | pending CI |
+| MAJ-4 | `purchase_orders.py` hardcoded user / `tenant_id=None` into NOT NULL | real auth + `require_permission`, non-null tenant check (403), segregation of duties, Decimal money | pending CI |
+| MAJ-5 | Deploy secrets repository-scoped → exfiltration risk | `configure-github-actions.sh` environment-scopes SSH/PAT/host secrets; `config` job reads only non-secret `*_CONFIGURED` flags; `production` env requires reviewer | pending CI |
+| MAJ-6 | Deploy accepts any `v*` tag, no provenance/reviewer | semver tag regex, `merge-base --is-ancestor origin/main`, successful `main` CI run check, bootstrapper refuses production without reviewer | pending CI |
+| MAJ-7 | Token-revocation denylist latches fail-open | `token_store.py` bounded 5s backoff (no permanent latch), refresh/logout fail-closed 503 when denylist unavailable | pending CI |
+| MAJ-8 | Multi-arch publishing lacks QEMU | `docker/setup-qemu-action` added to `docker-backend`, `docker-frontend`, and `publish-images` jobs | pending CI |
+| MAJ-9 | Compose forwards only a handful of Settings | `docker-compose.prod.yml` forwards all documented Settings keys for backend/backend-green; `check_compose_settings.py` enforced in CI quality | pending CI |
+| MAJ-10 | No CI rollback path / tag overwrite | `rollback_production` input, `rollback-production` job, `publish-images` refuses to overwrite existing release tag | pending CI |
+| MAJ-11 | No production monitoring/alerting | `monitoring.yml` probes `/health`+`/ready` every 15 min calling `notify.sh`; deploy jobs notify on success/failure | pending CI |
+| MAJ-12 | Installer renders TLS block for wrong domain before cert | cert obtained/reused before `ssl.conf` render; `api.${domain}` + `app.${domain}` TLS/redirect blocks; verify exits non-zero on `/health` failure | pending CI |
+
+Each finding keeps its `where:`/`repro:`/`fix:` block below; the "Fix applied" column summarizes the phase-5 change. Verification is by GitHub Actions only — nothing here is claimed passed until a real CI run reports green.
 
 ---
 

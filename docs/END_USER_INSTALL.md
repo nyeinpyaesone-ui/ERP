@@ -153,7 +153,7 @@ directory that holds the compose file (the checkout by default; override with
 <install>/
 ├── .env.production          # Generated secrets (mode 600)
 ├── .active_color            # Blue-green state (blue/green)
-├── .previous_version        # Rollback version tracking
+├── .active_version         # Rollback version tracking
 ├── ssl/live/<domain>/       # fullchain.pem + privkey.pem
 ├── logs/nginx/              # Nginx access/error logs
 ├── backups/                 # Database + config backups
@@ -187,7 +187,7 @@ CORS_ORIGINS=https://app.yourcompany.com
 
 # External services
 OLLAMA_BASE_URL=http://ollama:11434
-DOCKER_USER=powerrangeranikg
+DOCKER_USER=<docker-hub-namespace>
 VERSION=<detected from the latest git tag>
 ```
 
@@ -455,7 +455,7 @@ cd /path/to/ERP
 docker compose -f docker-compose.prod.yml down -v
 
 # 2. Remove Docker images (optional)
-docker rmi $(docker images 'powerrangeranikg/erp-solution-*' -q)
+docker rmi $(docker images '<docker-hub-namespace>/erp-solution-*' -q)
 
 # 3. Remove installation directory
 sudo rm -rf /opt/erp-solution
