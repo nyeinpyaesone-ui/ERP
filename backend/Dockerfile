@@ -41,6 +41,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && useradd --create-home --shell /bin/bash app
 
 COPY --from=builder /install /usr/local
+RUN echo 'DIAG_BEFORE_CLEANUP' && find /usr/local /usr/lib -iname '*setuptools*' 2>/dev/null | grep -E '70\.3\.0|ensurepip' | head -40 || true
 # Remove stale setuptools trees from the builder prefix and the base image's
 # ensurepip bootstrap wheel (Python 3.11 bundles setuptools 70.3.0 there, which
 # scanners report even after upgrading site-packages). Reinstall one patched
@@ -56,6 +57,7 @@ RUN find /usr/local /usr/lib -type d \
         "pip>=26.2.0" \
         "setuptools>=84.1.0" \
         "wheel>=0.46.2" \
+    && echo 'DIAG_AFTER_CLEANUP' && find /usr/local /usr/lib -iname '*setuptools*' 2>/dev/null | grep -E '70\.3\.0|ensurepip' | head -40 || true
     && python -c 'from pathlib import Path; from importlib.metadata import distributions, version; installed=version("setuptools"); found=sorted({item.version for item in distributions() if (item.metadata.get("Name") or "").lower() == "setuptools"}); parsed=tuple(int(part) for part in installed.split(".")[:3]); assert parsed >= (84, 1, 0), f"setuptools {installed} is below the required security floor"; assert found == [installed], f"Multiple setuptools distributions found: {found}"; bundled=list(Path("/usr/local/lib/python3.11/ensurepip/_bundled").glob("setuptools-*.whl")); assert not bundled, f"Bundled setuptools wheels remain: {bundled}"; print(f"Verified single patched setuptools distribution {installed}")'
 COPY --chown=app:app . .
 
