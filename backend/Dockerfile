@@ -66,6 +66,16 @@ RUN chmod +x /app/entrypoint.sh \
     && mkdir -p uploads static \
     && chown -R app:app uploads static
 
+RUN echo 'DIAG_ALL_SETUPTOOLS' \
+    && (find / -path /proc -prune -o -path /sys -prune -o -path /dev -prune \
+        -iname '*setuptools*' -print 2>/dev/null | head -80 || true) \
+    && echo 'DIAG_FILES_70_3_0' \
+    && (find / -path /proc -prune -o -path /sys -prune -o -path /dev -prune \
+        -type f \( -name METADATA -o -name PKG-INFO \) \
+        -exec grep -l '70\.3\.0' {} + 2>/dev/null | head -40 || true) \
+    && echo 'DIAG_GREP_70_3_0' \
+    && (grep -RIl '70\.3\.0' /usr /opt /root /tmp /var /app 2>/dev/null | head -40 || true)
+
 USER app
 
 # With --prefix=/install the console scripts land in /usr/local/bin, already
