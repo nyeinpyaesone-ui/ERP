@@ -29,10 +29,30 @@ Per `production_runbook.md` §Remaining before scale and [GITHUB_SECRETS.md](GIT
 
 - **Verify:** owner supplies hostnames, deploy user, and key material out-of-band (values never pasted into chat, commits, or logs).
 
-## Step 3 — Configure GitHub deploy contract (AGENT prepares commands; OWNER runs or approves)
+## Step 3 — Configure the GitHub deploy contract (OWNER runs the bootstrapper; AGENT verifies)
 
-- **Action:** set repository secrets `SSH_PRIVATE_KEY`, `STAGING_KNOWN_HOSTS`, `PRODUCTION_KNOWN_HOSTS` (pinned `known_hosts` from the real hosts — `ssh-keyscan` is banned, D-012); variables `STAGING_DOMAIN`, `PRODUCTION_DOMAIN`; confirm `DOCKER_USER` + `DOCKER_PAT_*` for image publishing.
-- **Verify:** `gh secret list` / `gh api .../actions/variables`; the CI **Deploy Configuration** job reports `can_deploy_staging=true` on the next run.
+- **Tool (already exists — do not hand-write `gh secret set` commands):**
+  `scripts/configure-github-actions.sh` — the interactive bootstrapper (PR #155), syntax- and
+  dependency-checked 2026-12-25. Run it from a terminal on a machine holding the key files.
+  It prompts for every value, reads secrets from files/stdin (never argv, never printed), and
+  validates: distinct staging/production keys, no passphrases, `known_hosts` entries matching
+  the hosts, separate hosts and domains, staging=`main` / production=`v*` deployment policies,
+  and ≥1 required reviewer on `production`. Pinned `known_hosts` only — `ssh-keyscan` is banned (D-012).
+- **What it sets (names taken from `ci.yml`, not memory):**
+  - repo variables: `DOCKER_USER`, `STAGING_DOMAIN`, `PRODUCTION_DOMAIN`, `STAGING_CONFIGURED=true`, `PRODUCTION_CONFIGURED=true`
+  - repo secrets: `DOCKER_PAT_BACKEND`, `DOCKER_PAT_FRONTEND` (image publishing)
+  - `staging` env secrets: `STAGING_SSH_PRIVATE_KEY`, `STAGING_USER`, `STAGING_HOST`, `STAGING_KNOWN_HOSTS`
+  - `production` env secrets: `PRODUCTION_SSH_PRIVATE_KEY`, `PRODUCTION_USER`, `PRODUCTION_HOST`, `PRODUCTION_KNOWN_HOSTS`
+- **Current gap (verified 2026-12-25 via `gh`):** repo secrets are `DOCKER_TOKEN`, `GH_TOKEN`,
+  `OPENCODE_API_KEY` — ci.yml reads none of these; `DOCKER_PAT_BACKEND`/`DOCKER_PAT_FRONTEND` are
+  absent, so Publish Images fails closed. The `staging`/`production` environments hold
+  `DOCKER_TOKEN`/`DOCKER_USER`/`GH_TOKEN` — none of the `STAGING_*`/`PRODUCTION_*` names ci.yml
+  reads exist. Repo variables have only `DOCKER_USER`, `GH_USER`. Optional notification secrets
+  (`SLACK_WEBHOOK_URL`, `DISCORD_WEBHOOK_URL`, `TEAMS_WEBHOOK_URL`, `EMAIL_RECIPIENTS`) are consumed
+  by `notify.sh … || true` — fail-open, not blockers.
+- **Verify:** `gh secret list --env staging --repo nyeinpyaesone-ui/ERP` (and `--env production`,
+  plus repo-level) and `gh variable list` show every name above; then the CI **Deploy Configuration**
+  job reports `can_deploy_staging=true` / `can_deploy_production=true` on the next run.
 
 ## Step 4 — Phase 7: provision (AGENT executes against the provisioned host)
 
