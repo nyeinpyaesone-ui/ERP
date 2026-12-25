@@ -1,11 +1,11 @@
 project: ERP SOLUTION
 type: saas
-current_phase: 5
+current_phase: 6
 pipeline_status: building
 updated: '2026-12-24'
 run_id: null
 mode: standard
-last_completed_phase: 4
+last_completed_phase: 5
 context:
   policy: .ship/context-policy.yml
   last_pack: .ship/context/5750ab6f9a0a/4-qa.yml
@@ -66,10 +66,10 @@ phases:
       verified_critical: 1
       verified_major: 12
   5_fix:
-    status: in_progress
-    gate_passed: false
-    commit_sha: null
-    checked_at: null
+    status: done
+    gate_passed: true
+    commit_sha: 53285381f48b098d6a3bc0d2fe2d3138ab2e952a
+    checked_at: '2026-12-25T05:05:21Z'
     fix:
       verified_critical: 0
       verified_major: 0
