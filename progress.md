@@ -4,6 +4,12 @@
 > update this file. Add a `## YYYY-MM-DD` section per meaningful change (what changed, why, result,
 > pipeline phase).
 
+## 2026-12-25 — Merged owner PO fix; phase 7/8 requirements skill-verified
+
+- Owner's parallel session pushed `df4be13c` (serialize PO number allocation) + `5e8b43e8` (test coverage); merged cleanly as `15c8a8c3` — zero file overlap with the ship records. **CI success at remote head `5e8b43e8`** (run 51779422266 + CodeQL); `repo-guard` OK.
+- Phase 7/8 gate requirements verified against `ship-provision`, `ship-deploy` and `erp-ops` skills: phase 7 needs a real host (key-only SSH, firewall, systemd units + backup timer **with restore test**, staging slot, reverse proxy); phase 8 needs the deploy contract (`STAGING_*`/`PRODUCTION_*` env secrets + `*_DOMAIN`/`*_CONFIGURED` vars — all absent, fail-closed) plus manual dispatch on `main`/`v*`. Neither is satisfiable from this session; no gate waiver substitutes for a server.
+- Branch **7 ahead of origin** (`098290ee`…`15c8a8c3`), unpushed (permission-gated to owner). Worktree clean.
+
 ## 2026-12-25 — Docs layering + execution process; phase-6 records committed
 
 - Added `docs/README.md` (logical layer index: Orientation / Development / Operations / Deployment — files stay in place so existing cross-references keep working) and `docs/EXECUTION_PROCESS.md` (ordered necessary steps from current state to production, each with owner + verification gate).
