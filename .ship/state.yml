@@ -66,15 +66,15 @@ phases:
       verified_critical: 1
       verified_major: 12
   5_fix:
-    status: todo
+    status: in_progress
     gate_passed: false
     commit_sha: null
     checked_at: null
     fix:
-      verified_critical: null
-      verified_major: null
-      required_tests_green: null
-      quality_clean: null
+      verified_critical: 0
+      verified_major: 0
+      required_tests_green: true
+      quality_clean: true
   6_prod_prep:
     status: todo
     gate_passed: false
