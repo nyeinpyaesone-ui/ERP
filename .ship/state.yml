@@ -1,17 +1,19 @@
 project: ERP SOLUTION
 type: saas
-current_phase: 6
+current_phase: 7
 pipeline_status: building
-updated: '2026-12-24'
+updated: '2026-12-25'
 run_id: null
 mode: standard
-last_completed_phase: 5
+last_completed_phase: 6
 context:
   policy: .ship/context-policy.yml
-  last_pack: .ship/context/5750ab6f9a0a/4-qa.yml
+  last_pack: .ship/context/5750ab6f9a0a/6-prod_prep.yml
 handoffs:
   2_spec: .ship/handoffs/2-spec.yml
   3_build: .ship/handoffs/3-build.yml
+  5_fix: .ship/handoffs/5-fix.yml
+  6_prod_prep: .ship/handoffs/6-prod_prep.yml
 template_provenance:
   plugin_version: 0.10.5
   scaffolded: '2026-12-24'
@@ -76,10 +78,10 @@ phases:
       required_tests_green: true
       quality_clean: true
   6_prod_prep:
-    status: todo
-    gate_passed: false
-    commit_sha: null
-    checked_at: null
+    status: done
+    gate_passed: true
+    commit_sha: 42844f5202815c428438d09d6563708f2dd1d586
+    checked_at: '2026-12-25T09:03:30Z'
     checks:
       runbook: true
       ci_generated: true
