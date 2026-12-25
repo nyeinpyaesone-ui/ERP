@@ -94,6 +94,9 @@ Examples:
     if len(args.password) < 8:
         print("Error: Password must be at least 8 characters")
         sys.exit(1)
+    if len(args.password.encode("utf-8")) > 72:
+        print("Error: Password must be at most 72 bytes")
+        sys.exit(1)
 
     print("==========================================")
     print("ERP SOLUTION — Bootstrap Admin User")

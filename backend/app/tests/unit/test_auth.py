@@ -161,6 +161,32 @@ def _decode_for_test(token: str):
     return auth_core.decode_token(token, expected_type=None)
 
 
+def test_real_password_hash_round_trip() -> None:
+    from app import auth as auth_core
+
+    hashed = auth_core.get_password_hash("real-bcrypt-password")
+    assert hashed != "real-bcrypt-password"
+    assert auth_core.verify_password("real-bcrypt-password", hashed) is True
+    assert auth_core.verify_password("wrong-password", hashed) is False
+    assert auth_core.verify_password("anything", "not-a-bcrypt-hash") is False
+
+
+def test_password_byte_limit_is_enforced() -> None:
+    from app import auth as auth_core
+
+    user_data = {
+        "email": "long@example.com",
+        "full_name": "Long Password",
+    }
+    auth.UserCreate(**user_data, password="a" * 72)
+    with pytest.raises(ValueError, match="72 bytes"):
+        auth.UserCreate(**user_data, password="a" * 73)
+    with pytest.raises(ValueError, match="72 bytes"):
+        auth.UserCreate(**user_data, password="é" * 37)
+    with pytest.raises(ValueError, match="72 bytes"):
+        auth_core.get_password_hash("é" * 37)
+
+
 def test_refresh_rotates_pair_and_revokes_old_jti(
     db: Mock, audit: Mock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
