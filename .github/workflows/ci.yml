@@ -191,8 +191,13 @@ jobs:
           bash -n scripts/lib.sh
           bash -n scripts/deploy-blue-green.sh
           bash -n scripts/configure-github-actions.sh
+          bash -n scripts/qa/repro_backup_silent_skip.sh
           DOCKER_USER=ci-validation docker compose --env-file .env.production.template -f docker-compose.prod.yml config --quiet
           DOCKER_USER=ci-validation docker compose --env-file .env.staging.template -f docker-compose.prod.yml config --quiet
+
+      - name: Run backup silent-skip QA repro
+        run: |
+          bash scripts/qa/repro_backup_silent_skip.sh
 
   test:
     name: Tests
@@ -284,6 +289,131 @@ jobs:
       - name: Build frontend
         run: |
           cd backend/frontend-react && npm run build
+
+  browser-qa:
+    name: Browser QA (desktop + mobile)
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/erp_test
+      REDIS_URL: redis://localhost:6379/0
+      ENVIRONMENT: dev
+      SECRET_KEY: ci-browser-qa-ephemeral-secret-key-not-a-production-credential
+      QA_ADMIN_EMAIL: qa-admin@example.com
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: erp_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install backend dependencies
+        run: |
+          cd backend
+          pip install -r requirements.txt
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: backend/frontend-react/package-lock.json
+
+      - name: Install frontend dependencies
+        run: |
+          cd backend/frontend-react
+          npm ci
+
+      - name: Install Playwright Chromium
+        run: |
+          cd backend/frontend-react
+          npm install --no-save --package-lock=false playwright@1.66.1
+          npx playwright install --with-deps chromium
+
+      - name: Prepare QA database
+        run: |
+          set -euo pipefail
+          QA_ADMIN_PASSWORD="$(openssl rand -hex 16)"
+          echo "QA_ADMIN_PASSWORD=${QA_ADMIN_PASSWORD}" >> "$GITHUB_ENV"
+          cd backend
+          alembic upgrade head
+          python -m app.scripts.seed_defaults
+          python -m app.scripts.bootstrap_admin --email "$QA_ADMIN_EMAIL" --password "$QA_ADMIN_PASSWORD"
+
+      - name: Start backend
+        run: |
+          set -euo pipefail
+          cd backend
+          nohup python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 > "$RUNNER_TEMP/backend.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/backend.pid"
+          for attempt in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:8000/health >/dev/null; then
+              echo "backend ready on attempt ${attempt}"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::Backend did not become healthy"
+          tail -n 120 "$RUNNER_TEMP/backend.log"
+          exit 1
+
+      - name: Start frontend
+        run: |
+          set -euo pipefail
+          cd backend/frontend-react
+          nohup npx vite --host 127.0.0.1 --port 3000 > "$RUNNER_TEMP/frontend.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/frontend.pid"
+          for attempt in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:3000/ >/dev/null; then
+              echo "frontend ready on attempt ${attempt}"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::Frontend did not start"
+          tail -n 120 "$RUNNER_TEMP/frontend.log"
+          exit 1
+
+      - name: Run desktop + mobile browser journey
+        env:
+          QA_BASE_URL: http://127.0.0.1:3000
+        run: node backend/frontend-react/qa/browser-journey.mjs
+
+      - name: Show server logs on failure
+        if: failure()
+        run: |
+          echo "--- backend.log ---"
+          tail -n 120 "$RUNNER_TEMP/backend.log" || true
+          echo "--- frontend.log ---"
+          tail -n 120 "$RUNNER_TEMP/frontend.log" || true
+
+      - name: Upload browser QA evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: qa-browser-evidence-${{ github.run_id }}
+          path: |
+            audits/browser-journey.json
+            audits/screenshots/
+          if-no-files-found: warn
+          retention-days: 14
 
   docker-backend:
     name: Build Backend Image
