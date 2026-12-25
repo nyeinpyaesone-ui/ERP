@@ -55,12 +55,14 @@ def test_generate_po_number_uses_count() -> None:
     number = purchase_orders.generate_po_number(db)
     assert number.startswith("PO-")
     assert number.endswith("-00005")
+    db.execute.assert_called_once()
 
 
 def test_generate_po_number_handles_empty_table() -> None:
     db = Mock()
     db.query.return_value.scalar.return_value = None
     assert purchase_orders.generate_po_number(db).endswith("-00001")
+    db.execute.assert_called_once()
 
 
 def test_segregation_of_duties_blocks_requester_and_allows_other() -> None:
