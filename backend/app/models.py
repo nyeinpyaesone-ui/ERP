@@ -921,14 +921,11 @@ class AIPromptTemplate(Base):
     creator = relationship("User", foreign_keys=[created_by])
 
 
-
 class Vendor(Base):
     __tablename__ = "vendors"
 
     id = Column(Integer, primary_key=True)
-    tenant_id = Column(
-        Integer, ForeignKey("tenants.id"), nullable=False, index=True
-    )
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=False, index=True)
     name = Column(String(255), nullable=False)
     contact_email = Column(String(255), nullable=True)
     contact_phone = Column(String(50), nullable=True)
@@ -947,13 +944,9 @@ class PurchaseOrder(Base):
     __tablename__ = "purchase_orders"
 
     id = Column(Integer, primary_key=True)
-    tenant_id = Column(
-        Integer, ForeignKey("tenants.id"), nullable=False, index=True
-    )
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=False, index=True)
     po_number = Column(String(50), nullable=False, unique=True, index=True)
-    vendor_id = Column(
-        Integer, ForeignKey("vendors.id"), nullable=False, index=True
-    )
+    vendor_id = Column(Integer, ForeignKey("vendors.id"), nullable=False, index=True)
     requester_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     approver_id = Column(Integer, ForeignKey("users.id"), nullable=True)
     subtotal = Column(Numeric(15, 2), nullable=False, server_default="0")
@@ -988,9 +981,7 @@ class PurchaseOrderItem(Base):
     quantity = Column(Numeric(10, 2), nullable=False)
     unit_price = Column(Numeric(15, 2), nullable=False)
     total_price = Column(Numeric(15, 2), nullable=False)
-    received_quantity = Column(
-        Numeric(10, 2), nullable=False, server_default="0"
-    )
+    received_quantity = Column(Numeric(10, 2), nullable=False, server_default="0")
 
 
 class POApproval(Base):
@@ -1012,23 +1003,17 @@ class POApproval(Base):
 
 class TransactionLog(Base):
     __tablename__ = "transaction_logs"
-    __table_args__ = (
-        Index("ix_transaction_logs_entity", "entity_type", "entity_id"),
-    )
+    __table_args__ = (Index("ix_transaction_logs_entity", "entity_type", "entity_id"),)
 
     id = Column(Integer, primary_key=True)
-    transaction_id = Column(
-        String(100), nullable=False, unique=True, index=True
-    )
+    transaction_id = Column(String(100), nullable=False, unique=True, index=True)
     entity_type = Column(String(50), nullable=False)
     entity_id = Column(Integer, nullable=False)
     action = Column(String(50), nullable=False)
     old_values = Column(JSON, nullable=True)
     new_values = Column(JSON, nullable=True)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
-    tenant_id = Column(
-        Integer, ForeignKey("tenants.id"), nullable=True, index=True
-    )
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=True, index=True)
     status = Column(String(50), nullable=False, server_default="completed")
     error_message = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
