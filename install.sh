@@ -281,7 +281,14 @@ prepare_nginx_config() {
         erp_info "HTTP only; nginx.conf's default_server block handles :80"
         return 0
     fi
-    erp_render_ssl_conf "${domain}"
+    if ! erp_ssl_present "api.${domain}"; then
+        erp_warn "No certificate at $(erp_ssl_cert_path "api.${domain}"); keeping HTTP-only nginx config"
+        return 0
+    fi
+    # Render only after the certificate exists, and target the domains the
+    # certificate actually covers (api.<base> + app.<base>).
+    erp_render_ssl_conf "api.${domain}" "app.${domain}"
+    TLS_ACTIVE=true
 }
 
 ###############################################################################
@@ -386,6 +393,8 @@ obtain_ssl() {
     fi
     if erp_ssl_present "${api_domain}"; then
         erp_success "Reusing existing certificate at $(erp_ssl_cert_path "${api_domain}")"
+        TLS_ACTIVE=true
+        setup_certbot_renewal "${api_domain}"
         return 0
     fi
     if ! erp_have certbot; then
@@ -436,6 +445,7 @@ obtain_ssl() {
     fi
     chmod 600 "${ERP_SSL_DIR}/live/${api_domain}"/*.pem
     erp_success "Certificate stored at $(erp_ssl_cert_path "${api_domain}")"
+    TLS_ACTIVE=true
 
     setup_certbot_renewal "${api_domain}"
 }
@@ -449,7 +459,7 @@ setup_certbot_renewal() {
     cat > /etc/cron.d/erp-certbot-renewal <<EOF
 # Renew the ERP Solution certificate and reload the proxy.
 # Managed by install.sh. Certificates live in ${ERP_DIR}/ssl/live/${domain}
-0 3 * * * root certbot renew --quiet --deploy-hook "cp -f /etc/letsencrypt/live/${domain}/fullchain.pem ${ERP_SSL_DIR}/live/${domain}/fullchain.pem && cp -f /etc/letsencrypt/live/${domain}/privkey.pem ${ERP_SSL_DIR}/live/${domain}/privkey.pem && chmod 600 ${ERP_SSL_DIR}/live/${domain}/*.pem && docker exec erp-nginx nginx -s reload"
+0 3 * * * root certbot renew --quiet --deploy-hook "cp -f '/etc/letsencrypt/live/${domain}/fullchain.pem' '${ERP_SSL_DIR}/live/${domain}/fullchain.pem' && cp -f '/etc/letsencrypt/live/${domain}/privkey.pem' '${ERP_SSL_DIR}/live/${domain}/privkey.pem' && chmod 600 '${ERP_SSL_DIR}/live/${domain}'/*.pem && docker exec erp-nginx nginx -s reload"
 EOF
     chmod 644 /etc/cron.d/erp-certbot-renewal
     erp_success "Renewal scheduled daily at 03:00"
@@ -462,19 +472,26 @@ EOF
 verify_deployment() {
     erp_step "Verifying deployment"
     local scheme="http"
-    local host="localhost"
+    local host="127.0.0.1"
     local domain="$1"
 
-    if [ -n "${domain}" ] && erp_ssl_present "api.${domain}" && erp_container_exists erp-nginx; then
-        erp_render_ssl_conf "api.${domain}" >/dev/null
-        erp_reload_nginx erp-nginx || true
-        scheme="https"; host="api.${domain}"
-    elif [ -n "${domain}" ] && [ "${SKIP_SSL}" != true ]; then
-        host="${domain}"
+    if [ -n "${domain}" ] && erp_ssl_present "api.${domain}"; then
+        if [ "${SKIP_SSL}" != true ]; then
+            erp_render_ssl_conf "api.${domain}" "app.${domain}" >/dev/null
+            erp_container_exists erp-nginx || erp_die "erp-nginx is not running; cannot serve HTTPS"
+            erp_reload_nginx erp-nginx || erp_die "nginx rejected the TLS configuration or failed to reload"
+            TLS_ACTIVE=true
+            scheme="https"; host="api.${domain}"
+        fi
     fi
 
     local ready=false
-    for target in "${scheme}://${host}/health" "${scheme}://${host}/ready" "http://127.0.0.1/health"; do
+    local target
+    local -a targets=("${scheme}://${host}/health" "http://127.0.0.1/health")
+    if [ -n "${domain}" ] && [ "${TLS_ACTIVE}" = true ]; then
+        targets=("https://api.${domain}/health" "https://app.${domain}/health" "http://127.0.0.1/health")
+    fi
+    for target in "${targets[@]}"; do
         if curl -fsS --max-time 10 "${target}" >/dev/null 2>&1; then
             erp_success "Reachable: ${target}"
             ready=true
@@ -482,19 +499,33 @@ verify_deployment() {
         fi
     done
 
-    if [ "${ready}" = true ]; then
-        erp_info "Readiness payload:"
-        curl -fsS --max-time 10 "${scheme}://${host}/ready" 2>/dev/null | head -c 400 || true
-        echo
-    else
-        erp_warn "No HTTP endpoint answered yet. If this host is behind a firewall"
-        erp_warn "or has no DNS yet, that is expected; check with:"
-        erp_warn "  ${ERP_COMPOSE_CMD} -f ${ERP_COMPOSE_FILE} --env-file ${ERP_ENV_FILE} ps"
-        erp_warn "  docker logs erp-blue-backend --tail 50"
+    if [ "${ready}" != true ]; then
+        docker logs erp-nginx --tail 50 >&2 2>/dev/null || true
+        docker logs erp-blue-backend --tail 50 >&2 2>/dev/null || true
+        erp_die "Deployment verification failed: /health did not answer on ${scheme}://${host}/health or http://127.0.0.1/health"
     fi
+
+    erp_info "Readiness payload:"
+    curl -fsS --max-time 10 "${scheme}://${host}/ready" 2>/dev/null | head -c 400 || \
+        curl -fsS --max-time 10 "http://127.0.0.1/ready" 2>/dev/null | head -c 400 || true
+    echo
 
     erp_step "Service status"
     erp_compose ps 2>/dev/null || true
+}
+
+setup_backup_schedule() {
+    erp_step "Scheduling daily backups and weekly restore drills"
+    mkdir -p /etc/cron.d "${ERP_DIR}/logs"
+    cat > /etc/cron.d/erp-backup <<EOF
+# ERP SOLUTION automated backup + weekly restore drill (managed by install.sh)
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+0 2 * * * root cd "${ERP_DIR}" && ./scripts/backup.sh "${ERP_DIR}/backups" production >> "${ERP_DIR}/logs/backup.log" 2>&1
+30 3 * * 0 root cd "${ERP_DIR}" && ./scripts/restore.sh --latest production --database erp_restore_drill >> "${ERP_DIR}/logs/restore-drill.log" 2>&1
+EOF
+    chmod 644 /etc/cron.d/erp-backup
+    erp_success "Backup schedule installed (daily 02:00, restore drill Sundays 03:30)"
 }
 
 print_summary() {
@@ -503,7 +534,11 @@ print_summary() {
     local domain="$DOMAIN"
     local app_url="http://<this-server-ip>"
     if [ -n "${domain}" ]; then
-        app_url="https://app.${domain}"
+        if [ "${TLS_ACTIVE:-false}" = true ]; then
+            app_url="https://app.${domain}"
+        else
+            app_url="http://app.${domain}"
+        fi
     fi
 
     cat <<EOF
@@ -530,6 +565,7 @@ print_summary() {
     Deploy:    ./scripts/deploy-blue-green.sh production ${version}
     Rollback:  ./scripts/deploy-blue-green.sh production <old-tag> --rollback
     Backup:    ./scripts/backup.sh
+    Restore:   ./scripts/restore.sh <backup_dir> production
 
 ==========================================
 
@@ -590,16 +626,21 @@ BANNER
     fi
     erp_require_docker
 
+    TLS_ACTIVE=false
     create_directories
     generate_env_file
     validate_compose_config
-    prepare_nginx_config "${DOMAIN}"
+    prepare_nginx_config
     prepare_images "${version}"
     start_infrastructure
     run_migrations
-    start_application
+    # Obtain/reuse the certificate before rendering ssl.conf or starting nginx,
+    # so the generated block never references a certificate that does not exist.
     obtain_ssl "${DOMAIN}" "${EMAIL}"
+    prepare_nginx_config "${DOMAIN}"
+    start_application
     verify_deployment "${DOMAIN}"
+    setup_backup_schedule
     print_summary "${version}"
 
     erp_success "Done."

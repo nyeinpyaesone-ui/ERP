@@ -35,18 +35,32 @@ validate_user() {
   [ "$1" != "root" ] || die "Use a dedicated non-root deployment account."
 }
 set_secret_file() {
-  local key="$1" file="$2"
-  info "Setting repository secret $key"
-  gh secret set "$key" --repo "$REPO" < "$file"
+  local key="$1" file="$2" environment="${3:-}"
+  if [ -n "$environment" ]; then
+    info "Setting environment secret $key ($environment)"
+    gh secret set "$key" --env "$environment" --repo "$REPO" < "$file"
+  else
+    info "Setting repository secret $key"
+    gh secret set "$key" --repo "$REPO" < "$file"
+  fi
 }
 set_secret_value() {
-  local key="$1" value="$2"
-  info "Setting repository secret $key"
-  printf '%s' "$value" | gh secret set "$key" --repo "$REPO"
+  local key="$1" value="$2" environment="${3:-}"
+  if [ -n "$environment" ]; then
+    info "Setting environment secret $key ($environment)"
+    printf '%s' "$value" | gh secret set "$key" --env "$environment" --repo "$REPO"
+  else
+    info "Setting repository secret $key"
+    printf '%s' "$value" | gh secret set "$key" --repo "$REPO"
+  fi
 }
 ensure_secret_file() {
-  local key="$1" label="$2" existing answer file=""
-  existing="$(gh secret list --repo "$REPO" --json name --jq '.[].name')"
+  local key="$1" label="$2" environment="${3:-}" existing answer file=""
+  if [ -n "$environment" ]; then
+    existing="$(gh secret list --env "$environment" --repo "$REPO" --json name --jq '.[].name')"
+  else
+    existing="$(gh secret list --repo "$REPO" --json name --jq '.[].name')"
+  fi
   if printf '%s\\n' "$existing" | grep -Fxq "$key"; then
     read -r -p "$key already exists. Replace it from a local file? [y/N]: " answer
     if [[ ! "$answer" =~ ^[Yy]$ ]]; then
@@ -55,7 +69,7 @@ ensure_secret_file() {
     fi
   fi
   prompt_file file "$label"
-  set_secret_file "$key" "$file"
+  set_secret_file "$key" "$file" "$environment"
 }
 set_variable() {
   local key="$1" value="$2"
@@ -89,9 +103,7 @@ printf '\nERP GitHub Actions configuration\nRepository: %s\n\n' "$REPO"
 printf 'This configures GitHub repository settings only. It does not connect to or deploy to either server.\n'
 printf 'Have the approved SSH keys, pinned known_hosts files and Docker Hub tokens ready.\n\n'
 
-DOCKER_USER="${DOCKER_USER:-powerrangeranikg}"
-read -r -p "Docker Hub namespace [$DOCKER_USER]: " input
-DOCKER_USER="${input:-$DOCKER_USER}"
+prompt DOCKER_USER "Docker Hub namespace"
 [[ "$DOCKER_USER" =~ ^[a-z0-9][a-z0-9_-]{0,127}$ ]] || die "Invalid Docker Hub namespace."
 
 prompt STAGING_DOMAIN "Staging deployment URL hostname"
@@ -138,22 +150,36 @@ ssh-keygen -F "$PRODUCTION_HOST" -f "$PRODUCTION_KNOWN_HOSTS_FILE" >/dev/null ||
 set_variable DOCKER_USER "$DOCKER_USER"
 set_variable STAGING_DOMAIN "$STAGING_DOMAIN"
 set_variable PRODUCTION_DOMAIN "$PRODUCTION_DOMAIN"
-set_secret_file STAGING_SSH_PRIVATE_KEY "$STAGING_KEY_FILE"
-set_secret_file PRODUCTION_SSH_PRIVATE_KEY "$PRODUCTION_KEY_FILE"
-set_secret_file STAGING_KNOWN_HOSTS "$STAGING_KNOWN_HOSTS_FILE"
-set_secret_file PRODUCTION_KNOWN_HOSTS "$PRODUCTION_KNOWN_HOSTS_FILE"
-set_secret_value STAGING_HOST "$STAGING_HOST"
-set_secret_value STAGING_USER "$STAGING_USER"
-set_secret_value PRODUCTION_HOST "$PRODUCTION_HOST"
-set_secret_value PRODUCTION_USER "$PRODUCTION_USER"
 
 # Current CI deploy jobs require these environments. Restrict refs to the
-# intended branch/tag; production reviewer protection is configured separately
-# by an administrator because reviewer identity must be explicitly selected.
+# intended branch/tag; production reviewer protection is enforced below.
 ensure_environment_policy staging branch main
 ensure_environment_policy production tag 'v*'
+
+# Deploy credentials are environment-scoped so a run on any other branch or
+# environment cannot read them. Non-secret availability flags let the
+# unprotected config job decide whether deploy jobs should run.
+set_secret_file STAGING_SSH_PRIVATE_KEY "$STAGING_KEY_FILE" staging
+set_secret_file PRODUCTION_SSH_PRIVATE_KEY "$PRODUCTION_KEY_FILE" production
+set_secret_file STAGING_KNOWN_HOSTS "$STAGING_KNOWN_HOSTS_FILE" staging
+set_secret_file PRODUCTION_KNOWN_HOSTS "$PRODUCTION_KNOWN_HOSTS_FILE" production
+set_secret_value STAGING_HOST "$STAGING_HOST" staging
+set_secret_value STAGING_USER "$STAGING_USER" staging
+set_secret_value PRODUCTION_HOST "$PRODUCTION_HOST" production
+set_secret_value PRODUCTION_USER "$PRODUCTION_USER" production
+set_variable STAGING_CONFIGURED true
+set_variable PRODUCTION_CONFIGURED true
+
+# Production must not deploy until an administrator adds at least one required
+# reviewer to the production environment (GitHub requires reviewer IDs, which
+# this bootstrapper cannot choose for you).
+reviewer_count="$(gh api "repos/$REPO/environments/production" | jq '[.protection_rules[]? | select(.type == "required_reviewers") | .reviewers | length] | add // 0')"
+[ "${reviewer_count:-0}" -ge 1 ] ||
+  die "Production environment must have at least one required reviewer before use. Add one in GitHub Settings > Environments > production, then re-run."
 
 info "Configuration written. Verify names only; secret values are never returned:"
 gh secret list --repo "$REPO"
 gh variable list --repo "$REPO"
+gh secret list --env staging --repo "$REPO"
+gh secret list --env production --repo "$REPO"
 info "GitHub Actions settings configured. No deployment was triggered."

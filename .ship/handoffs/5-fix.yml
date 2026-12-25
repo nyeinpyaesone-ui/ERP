@@ -1,0 +1,37 @@
+schema_version: 1
+phase: 5
+phase_name: fix
+status: completed
+commit_sha: "53285381f48b098d6a3bc0d2fe2d3138ab2e952a"
+decisions:
+  - "Closed all phase-4 verified findings: 1 critical (CRIT-1 backup silent-skip) + 12 majors (MAJ-1..MAJ-12); 0 verified remain"
+  - "Backup/repro/restore: no -p project override, dump-fail-nonzero, .env*/ssl excluded from tarball"
+  - "TenancyMiddleware deleted; real auth + require_permission + non-null tenant + Decimal money on ported models"
+  - "token_store: bounded backoff + fail-closed 503; deploy secrets environment-scoped; semver tag + merge-base provenance"
+  - "Frontend busybox upgraded in nginx:alpine stage (ce41c483) to clear 9 fixable HIGH Trivy CVEs; base digest pins preserved"
+  - "New ops docs authored in this phase: docs/OPERATIONS_RUNBOOK.md, docs/DISASTER_RECOVERY.md, docs/MONITORING_ALERTING.md"
+changed_files:
+  - "backend/app/**"
+  - "backend/frontend-react/**"
+  - ".github/workflows/**"
+  - "docs/**"
+  - "scripts/**"
+  - "audits/**"
+artifacts:
+  - { path: "docs/OPERATIONS_RUNBOOK.md", status: generated }
+  - { path: "docs/DISASTER_RECOVERY.md", status: generated }
+  - { path: "docs/MONITORING_ALERTING.md", status: generated }
+  - { path: ".ship/gates/5_fix.md", status: generated }
+verification:
+  - { command: "GitHub Actions CI run 51728241465 (head 0915f93e)", status: passed, evidence: ".ship/gates/5_fix.md" }
+  - { command: "gate_check.py 5 . --apply", status: passed, evidence: ".ship/gates/5_fix.md (PASS -> NEXT: 6 prod_prep)" }
+open_findings:
+  - "TypeSafe AI judgment-layer pilot deferred until after phase-5 gate (now satisfied); design not started"
+  - "Deploy secrets still missing on GitHub (SSH_PRIVATE_KEY, STAGING/PRODUCTION_KNOWN_HOSTS, host/user); deploy jobs fail closed by design"
+risks:
+  - "No staging/production host provisioned yet; phase 6 runbook must not assume one exists"
+  - "Branch opencode/workspace is not main; CI verification runs via PR #215 / workflow_dispatch, deploy jobs skip by design"
+next_phase_inputs:
+  - "Author production_runbook.md (phase-6 artifact) from the three ops docs + CI/deploy contract in AGENTS.md"
+  - "Phase-6 checks to satisfy: runbook, ci_generated, backup_plan (see .ship/state.yml phases.6_prod_prep.checks)"
+  - "Execution policy: no local tests/builds/containers; all verification through GitHub Actions"

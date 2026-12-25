@@ -1,10 +1,12 @@
 from sqlalchemy import (
+    JSON,
     Boolean,
     Column,
     Date,
     DateTime,
     Float,
     ForeignKey,
+    Index,
     Integer,
     LargeBinary,
     Numeric,
@@ -16,6 +18,29 @@ from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 
 from app.database import Base
+
+
+class Tenant(Base):
+    __tablename__ = "tenants"
+
+    id = Column(Integer, primary_key=True)
+    name = Column(String(255), nullable=False)
+    subdomain = Column(String(100), unique=True, index=True, nullable=False)
+    schema_name = Column(String(100), unique=True, index=True, nullable=False)
+    plan = Column(String(50), nullable=False, server_default="starter")
+    max_users = Column(Integer, nullable=False, server_default="5")
+    max_storage_gb = Column(Integer, nullable=False, server_default="10")
+    subscription_start = Column(Date, nullable=False)
+    subscription_end = Column(Date, nullable=False)
+    timezone = Column(String(50), nullable=False, server_default="UTC")
+    currency = Column(String(3), nullable=False, server_default="USD")
+    locale = Column(String(10), nullable=False, server_default="en_US")
+    is_active = Column(Boolean, nullable=False, server_default="true")
+    deleted_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
 
 
 class User(Base):
@@ -894,3 +919,101 @@ class AIPromptTemplate(Base):
     )
 
     creator = relationship("User", foreign_keys=[created_by])
+
+
+class Vendor(Base):
+    __tablename__ = "vendors"
+
+    id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=False, index=True)
+    name = Column(String(255), nullable=False)
+    contact_email = Column(String(255), nullable=True)
+    contact_phone = Column(String(50), nullable=True)
+    address = Column(Text, nullable=True)
+    tax_id = Column(String(100), nullable=True)
+    payment_terms = Column(String(100), nullable=True)
+    is_active = Column(Boolean, nullable=False, server_default="true")
+    rating = Column(Integer, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class PurchaseOrder(Base):
+    __tablename__ = "purchase_orders"
+
+    id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=False, index=True)
+    po_number = Column(String(50), nullable=False, unique=True, index=True)
+    vendor_id = Column(Integer, ForeignKey("vendors.id"), nullable=False, index=True)
+    requester_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    approver_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    subtotal = Column(Numeric(15, 2), nullable=False, server_default="0")
+    tax_amount = Column(Numeric(15, 2), nullable=False, server_default="0")
+    total_amount = Column(Numeric(15, 2), nullable=False, server_default="0")
+    currency = Column(String(3), nullable=False, server_default="USD")
+    status = Column(String(50), nullable=False, server_default="draft", index=True)
+    approval_level = Column(Integer, nullable=False, server_default="0")
+    approved_at = Column(DateTime(timezone=True), nullable=True)
+    ordered_at = Column(DateTime(timezone=True), nullable=True)
+    received_at = Column(DateTime(timezone=True), nullable=True)
+    expected_delivery_date = Column(Date, nullable=True)
+    actual_delivery_date = Column(Date, nullable=True)
+    shipping_address = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class PurchaseOrderItem(Base):
+    __tablename__ = "purchase_order_items"
+
+    id = Column(Integer, primary_key=True)
+    po_id = Column(
+        Integer,
+        ForeignKey("purchase_orders.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    product_id = Column(Integer, ForeignKey("products.id"), nullable=True)
+    description = Column(Text, nullable=False)
+    quantity = Column(Numeric(10, 2), nullable=False)
+    unit_price = Column(Numeric(15, 2), nullable=False)
+    total_price = Column(Numeric(15, 2), nullable=False)
+    received_quantity = Column(Numeric(10, 2), nullable=False, server_default="0")
+
+
+class POApproval(Base):
+    __tablename__ = "po_approvals"
+
+    id = Column(Integer, primary_key=True)
+    po_id = Column(
+        Integer,
+        ForeignKey("purchase_orders.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    approver_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    level = Column(Integer, nullable=False)
+    status = Column(String(50), nullable=False, server_default="pending")
+    comments = Column(Text, nullable=True)
+    approved_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class TransactionLog(Base):
+    __tablename__ = "transaction_logs"
+    __table_args__ = (Index("ix_transaction_logs_entity", "entity_type", "entity_id"),)
+
+    id = Column(Integer, primary_key=True)
+    transaction_id = Column(String(100), nullable=False, unique=True, index=True)
+    entity_type = Column(String(50), nullable=False)
+    entity_id = Column(Integer, nullable=False)
+    action = Column(String(50), nullable=False)
+    old_values = Column(JSON, nullable=True)
+    new_values = Column(JSON, nullable=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=True, index=True)
+    status = Column(String(50), nullable=False, server_default="completed")
+    error_message = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())

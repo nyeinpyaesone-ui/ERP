@@ -1,40 +1,51 @@
 """JWT jti denylist (revocation) backed by Redis.
 
-Fail-open when Redis is unavailable (availability over strict revocation) —
-but only attempt one connection per process: a down Redis must not add
-per-request latency. Keys expire naturally with the token TTL, so the
-denylist needs no cleanup job.
+Redis unavailability fails open for ordinary token validation (availability
+over strict revocation), but the unavailable state is retried after a short
+bounded backoff instead of latching for the process lifetime. Refresh and
+logout callers check the boolean result and fail closed with HTTP 503 when a
+revocation write could not be persisted. Keys expire naturally with the token
+TTL, so the denylist needs no cleanup job.
 """
+
+import time
 
 import redis as redis_lib
 
 from app.config import settings
 
 _client: redis_lib.Redis | None = None
-_disabled = False
+_disabled_until = 0.0
+RETRY_BACKOFF_SECONDS = 5.0
+
+
+def _backoff() -> None:
+    global _disabled_until
+    _disabled_until = time.monotonic() + RETRY_BACKOFF_SECONDS
 
 
 def _get() -> redis_lib.Redis | None:
-    global _client, _disabled
-    if _disabled:
+    global _client
+    if time.monotonic() < _disabled_until:
         return None
     if _client is None:
-        _client = redis_lib.from_url(
-            settings.REDIS_URL, socket_connect_timeout=1, socket_timeout=0.5
-        )
         try:
-            _client.ping()
+            client = redis_lib.from_url(
+                settings.REDIS_URL, socket_connect_timeout=1, socket_timeout=0.5
+            )
+            client.ping()
         except Exception:
             _client = None
-            _disabled = True
+            _backoff()
             return None
+        _client = client
     return _client
 
 
 def _fail() -> None:
-    global _client, _disabled
+    global _client
     _client = None
-    _disabled = True
+    _backoff()
 
 
 def _key(jti: str) -> str:
@@ -49,11 +60,14 @@ def revoke(jti: str, ttl_seconds: int) -> bool:
     if client is None:
         return False
     try:
-        client.set(_key(jti), "1", ex=ttl_seconds)
-        return True
+        result = client.set(_key(jti), "1", ex=ttl_seconds)
     except Exception:
         _fail()
         return False
+    if result is False:
+        _fail()
+        return False
+    return True
 
 
 def is_revoked(jti: str) -> bool:
@@ -71,6 +85,6 @@ def is_revoked(jti: str) -> bool:
 
 def reset_for_tests() -> None:
     """Drop the cached client/state so unit tests start clean."""
-    global _client, _disabled
+    global _client, _disabled_until
     _client = None
-    _disabled = False
+    _disabled_until = 0.0
