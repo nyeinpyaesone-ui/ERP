@@ -52,7 +52,7 @@ grep -q 'Backup Complete!' "$TMP/backup.log" || {
   echo "Expected the misleading Backup Complete message"
   exit 1
 }
-if grep -q -- ' -p ' "$ROOT/scripts/deploy-blue-green.sh"; then
+if grep -qE '(docker|compose|COMPOSE_CMD).* -p ' "$ROOT/scripts/deploy-blue-green.sh"; then
   echo "Deploy script unexpectedly sets a Compose project name"
   exit 1
 fi
