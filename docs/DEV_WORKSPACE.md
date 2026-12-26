@@ -97,9 +97,15 @@ bounded storage, resources), `controller-values.yaml`, optional
   success): dispatch `51991496409` (`build-image`, `publish_image=true`, 6m56s) succeeded;
   `docker buildx imagetools inspect` confirmed `linux/amd64` + `linux/arm64` + provenance
   attestations at index digest `sha256:0a02924ac217de1567b881762b9fc7ed397838a208e83983dd6c774bc9926d89`,
-  public visibility. On that run the toolchain smoke test was skipped (it was gated on
-  `publish_image=false`); PR #236 removes the gate and pulls/runs the published amd64
-  variant from the immutable `:sha-<short>` tag on publish dispatches.
+  public visibility.
+- Published-image smoke path verified on `main` (`d42a4682`, PR #236 merged, push CI
+  `51994699517` success): dispatch `51994705837` (`build-image`, `publish_image=true`,
+  1m4s) succeeded — `Smoke-test pre-installed toolchain` and `Verify published GHCR
+  manifest` both passed against the just-published artifact (pull `--platform linux/amd64`
+  from the immutable `:sha-d42a468` tag). Current index digest
+  `sha256:2ba00db5e6d2d1791947c99a14d20fc4fcedb6b4f7d727f0bad2339665e264c8`
+  (tags `latest`, `sha-9885487`, `sha-d42a468`); the `:latest` tag has moved to this
+  digest.
 - `infra/arc/scripts/validate.sh` passed offline; upstream ARC runner + DinD images are
   pinned by digest (PR #235). `helm template`, cluster install and live ARC CI remain
   unverified (no K8s/helm/kubectl on this host); the custom `erp-arc-runner:latest` image
