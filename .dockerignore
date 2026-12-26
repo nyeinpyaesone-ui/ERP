@@ -1,0 +1,12 @@
+# Root build context is for .devcontainer/Dockerfile only.
+# Whitelist dev-toolchain manifests; never send .env, .git, venv or node_modules
+# into the image build context.
+**
+!.devcontainer/
+!.devcontainer/Dockerfile
+!backend/
+!backend/requirements.txt
+!backend/requirements-dev.txt
+!backend/frontend-react/
+!backend/frontend-react/package.json
+!backend/frontend-react/package-lock.json

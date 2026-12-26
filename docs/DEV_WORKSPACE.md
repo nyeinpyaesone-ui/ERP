@@ -1,0 +1,81 @@
+# ERP Development Workspace (Reusable Container + Remote Control)
+
+A pre-installed, pre-configured ERP development workspace that runs identically in
+VS Code Dev Containers, GitHub Codespaces, and as a published GHCR image. Toolchain
+and dependencies are baked into the image (not installed on first boot), so the
+workspace is ready to write ERP code immediately.
+
+## What is pre-installed
+
+| Layer | Contents | Source |
+|---|---|---|
+| OS / user | Debian bookworm, Node.js 24, `node` user (uid 1000), git | `mcr.microsoft.com/devcontainers/javascript-node:24-bookworm` (multi-arch amd64/arm64) |
+| Python | Python 3.11 + `/opt/erp-venv` with `backend/requirements-dev.txt` (pytest, ruff, black, pytest-cov, …) | `.devcontainer/Dockerfile` |
+| Frontend | `/opt/erp-deps/frontend/node_modules` from `npm ci` (committed lockfile) | `.devcontainer/Dockerfile` |
+| CLI tools | `postgresql-client`, `redis-tools`, `make`, `jq`, plus `gh` CLI and Docker-outside-of-Docker via devcontainer features | `.devcontainer/Dockerfile`, `.devcontainer/devcontainer.json` |
+| Build context | Repo root, whitelisted to the four dependency manifests by `.dockerignore` (no `.env`/`.git`/`venv`/`node_modules` sent to the builder) | `.dockerignore` |
+| Editor | VS Code Python/ESLint/YAML/Docker extensions, pytest config, port forwarding (8000/3000/5432/6379/11434) | `.devcontainer/devcontainer.json` |
+
+`.devcontainer/setup.sh` (`postCreateCommand`) symlinks `/opt/erp-venv` → `backend/venv`
+and `/opt/erp-deps/frontend/node_modules` → `backend/frontend-react/node_modules`, creates
+`backend/static` + `backend/uploads`, and generates matching root `backend/.env` files with
+a fresh random `SECRET_KEY` (never overwriting existing `.env` files).
+
+## Start a workspace
+
+- **GitHub Codespaces:** "Code → Codespaces → Create codespace on main". Codespaces reads
+  `.devcontainer/devcontainer.json`, builds the image, applies features, and runs setup.
+- **Local VS Code Dev Containers:** `Dev Containers: Reopen in Container` with the Docker
+  extension (requires a working Docker daemon; not available on the proot/Termux host).
+- **CLI / custom Codespaces using the published image:** build with
+  `devcontainer build --workspace-folder . --image-name ghcr.io/<owner>/erp-dev-workspace:latest`
+  and set `"image": "ghcr.io/<owner>/erp-dev-workspace:latest"` in a devcontainer override.
+  Devcontainer features (`gh`, Docker) are applied by the devcontainer CLI/Codespaces on top
+  of the image; the raw Dockerfile image contains the baked language toolchains only.
+
+Inside the workspace: `make test`, `make lint`, `make guard`,
+`docker compose up -d postgres redis`, `cd backend && . venv/bin/activate && uvicorn app.main:app --reload`.
+
+## Automated control via GitHub Actions
+
+`.github/workflows/dev-workspace.yml` is `workflow_dispatch`-only (triggerable by users
+with write access to the repository). Every `uses:` is pinned to a 40-char SHA.
+
+| `action` | What it does | Key inputs |
+|---|---|---|
+| `build-image` | Builds `.devcontainer/Dockerfile` with `type=gha,scope=erp-dev-workspace` buildx cache, smoke-tests the toolchain, and optionally publishes multi-arch `ghcr.io/<owner>/erp-dev-workspace:sha-<short>` (+ `:latest`) | `publish_image` (default `false` = local load + smoke test) |
+| `cache-report` | Lists Actions runner caches and total bytes in `$GITHUB_STEP_SUMMARY` | `cache_prefix` (empty = all) |
+| `cache-purge` | Deletes only caches whose key starts with `cache_prefix`; refuses an empty prefix | `cache_prefix` (required), `dry_run` (default `true`) |
+| `remote-code` | On a GitHub-hosted runner with cached Python 3.11 / Node 24 deps, runs `opencode run --auto` with `task_prompt`, commits changes to `workspace/remote-<run_id>-<attempt>` and opens a PR | `task_prompt` (required), `base_ref`, `model`; requires `OPENCODE_API_KEY` secret |
+
+Remote code **never pushes to `main` or `v*`** — it always opens a PR so CI gates
+(Gitleaks, Ruff/Black, pytest, vitest, image builds, Trivy) run before merge.
+
+### Dispatch examples
+
+```sh
+# 1. Build and verify the dev workspace image (no publish)
+gh workflow run dev-workspace.yml --ref main -f action=build-image
+
+# 2. Publish the reusable image to GHCR (uses GITHUB_TOKEN; no extra secret)
+gh workflow run dev-workspace.yml --ref main -f action=build-image -f publish_image=true
+
+# 3. Report all Actions runner caches, then dry-run and execute scoped cleanup
+gh workflow run dev-workspace.yml --ref main -f action=cache-report
+gh workflow run dev-workspace.yml --ref main -f action=cache-purge -f cache_prefix=opencode-cli-
+gh workflow run dev-workspace.yml --ref main -f action=cache-purge -f cache_prefix=opencode-cli- -f dry_run=false
+
+# 4. Remote-control ERP code creation (opens a PR)
+gh workflow run dev-workspace.yml --ref main -f action=remote-code \
+  -f task_prompt="Add a unit test for the /api/v1/health endpoint"
+```
+
+## Verification & constraints
+
+- This host has no Docker daemon and no backend venv; **do not run local tests, builds, or
+  containers here**. Verify image build/cache/remote-code through GitHub Actions
+  (`gh run watch`, `gh run view --log-failed`).
+- Dependabot's `devcontainers` ecosystem tracks base image and feature updates;
+  `github-actions` ecosystem tracks pinned workflow SHAs.
+- `OPENCODE_API_KEY` is only needed for `remote-code` (already used by `opencode.yml`);
+  the other three actions use `GITHUB_TOKEN` only.
