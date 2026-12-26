@@ -171,13 +171,19 @@ jobs:
           cache-to: type=gha,mode=max,scope=erp-dev-workspace
 
       - name: Smoke-test pre-installed toolchain
-        if: ${{ inputs.publish_image != true }}
         env:
           IMAGE_TAG: ${{ steps.meta.outputs.tags }}
+          PUBLISH_IMAGE: ${{ inputs.publish_image }}
         run: |
           set -euo pipefail
           first_tag="$(printf '%s\n' "$IMAGE_TAG" | head -n1)"
-          docker run --rm "$first_tag" bash -lc \
+          # When publishing, buildx pushes a multi-arch index that cannot be
+          # loaded into the local daemon; pull the amd64 variant to smoke-test
+          # the exact published artifact, not just its manifest.
+          if [ "$PUBLISH_IMAGE" = 'true' ]; then
+            docker pull --platform linux/amd64 "$first_tag"
+          fi
+          docker run --rm --platform linux/amd64 "$first_tag" bash -lc \
             'python --version && pytest --version && ruff --version && black --version && node --version && npm --version && psql --version && redis-cli --version'
 
       - name: Verify published GHCR manifest
