@@ -46,7 +46,7 @@ with write access to the repository). Every `uses:` is pinned to a 40-char SHA.
 
 | `action` | What it does | Key inputs |
 |---|---|---|
-| `build-image` | Builds `.devcontainer/Dockerfile` with `type=gha,scope=erp-dev-workspace` buildx cache, smoke-tests the toolchain, and optionally publishes multi-arch `ghcr.io/<owner>/erp-dev-workspace:sha-<short>` (+ `:latest`) | `publish_image` (default `false` = local load + smoke test) |
+| `build-image` | Builds `.devcontainer/Dockerfile` with `type=gha,scope=erp-dev-workspace` buildx cache, smoke-tests the pre-installed toolchain on the immutable `:sha-<short>` image (pulling the published amd64 variant when publishing), and optionally publishes multi-arch `ghcr.io/<owner>/erp-dev-workspace:sha-<short>` (+ `:latest`) | `publish_image` (default `false` = local load + smoke test) |
 | `cache-report` | Lists Actions runner caches and total bytes in `$GITHUB_STEP_SUMMARY` | `cache_prefix` (empty = all) |
 | `cache-purge` | Deletes only caches whose key starts with `cache_prefix`; refuses an empty prefix | `cache_prefix` (required), `dry_run` (default `true`) |
 | `remote-code` | On a GitHub-hosted runner with cached Python 3.11 / Node 24 deps, runs `opencode run --auto` with `task_prompt`, commits changes to `workspace/remote-<run_id>-<attempt>` and opens a PR | `task_prompt` (required), `base_ref`, `model`; requires `OPENCODE_API_KEY` and `REMOTE_CODE_DEPLOY_KEY` secrets |

@@ -176,15 +176,19 @@ jobs:
           PUBLISH_IMAGE: ${{ inputs.publish_image }}
         run: |
           set -euo pipefail
-          first_tag="$(printf '%s\n' "$IMAGE_TAG" | head -n1)"
+          # metadata-action emits :latest before :sha-<short> when publishing;
+          # prefer the immutable commit tag so the smoke test cannot hit a
+          # concurrently moved :latest.
+          image="$(printf '%s\n' "$IMAGE_TAG" | awk '/:sha-[0-9a-f]+$/ {print; exit}')"
+          image="${image:-$(printf '%s\n' "$IMAGE_TAG" | head -n1)}"
           # When publishing, buildx pushes a multi-arch index that cannot be
           # loaded into the local daemon; pull the amd64 variant to smoke-test
           # the exact published artifact, not just its manifest.
           if [ "$PUBLISH_IMAGE" = 'true' ]; then
-            docker pull --platform linux/amd64 "$first_tag"
+            docker pull --platform linux/amd64 "$image"
           fi
-          docker run --rm --platform linux/amd64 "$first_tag" bash -lc \
-            'python --version && pytest --version && ruff --version && black --version && node --version && npm --version && psql --version && redis-cli --version'
+          docker run --rm --platform linux/amd64 "$image" bash -lc \
+            'python --version && pytest --version && ruff --version && black --version && node --version && npm --version && psql --version && redis-cli --version && test -d /opt/erp-deps/frontend/node_modules'
 
       - name: Verify published GHCR manifest
         if: inputs.publish_image == true

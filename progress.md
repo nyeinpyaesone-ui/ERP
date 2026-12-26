@@ -4,6 +4,13 @@
 > update this file. Add a `## YYYY-MM-DD` section per meaningful change (what changed, why, result,
 > pipeline phase).
 
+## 2026-12-26 — Published reusable dev workspace image; close published-image smoke gap
+
+- PR #235 pinned upstream ARC runner/DinD images to verified multi-arch digests; main CI `51991449035` success at `98854870`, `infra/arc/scripts/validate.sh` PASSED (only remaining mutable upstream ref is the custom `erp-arc-runner:latest`).
+- `dev-workspace.yml` dispatch `51991496409` (`build-image`, `publish_image=true`) succeeded (6m56s): public multi-arch `ghcr.io/nyeinpyaesone-ui/erp-dev-workspace:latest` + `:sha-9885487`, index digest `sha256:0a02924ac217de1567b881762b9fc7ed397838a208e83983dd6c774bc9926d89`, `linux/amd64` + `linux/arm64` + provenance attestations.
+- Gap found: the published image was only manifest-inspected (`Smoke-test pre-installed toolchain` was gated on `publish_image != true`). Fixed in PR #236: smoke test now always runs against the immutable `:sha-<short>` tag, pulling the amd64 variant after publish, and checks `/opt/erp-deps/frontend/node_modules` plus the Python/Node/DB CLI versions. Recorded the verified publish in `docs/DEV_WORKSPACE.md` and added it to `docs/README.md` Layer 1.
+- Owner-blocked (unchanged): live ARC rollout (K8s ≥1.29, `helm`/`kubectl`, `erp-arc-github` secret, `ERP_ARC_RUNNER=erp-arc`, publish/pin `erp-arc-runner`), Phase 7 provision (hosts/SSH keys/domains), Phase 2 spec questions.
+
 ## 2026-12-25 — Merged owner PO fix; phase 7/8 requirements skill-verified
 
 - Owner's parallel session pushed `df4be13c` (serialize PO number allocation) + `5e8b43e8` (test coverage); merged cleanly as `15c8a8c3` — zero file overlap with the ship records. **CI success at remote head `5e8b43e8`** (run 51779422266 + CodeQL); `repo-guard` OK.

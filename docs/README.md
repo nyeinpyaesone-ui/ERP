@@ -22,6 +22,7 @@
 | [DATABASE_MIGRATIONS.md](DATABASE_MIGRATIONS.md) | Alembic migration workflow (chain 001→009) |
 | [API_SUMMARY.md](API_SUMMARY.md) | **Generated** from live OpenAPI — 102 paths; regenerate, don't hand-edit |
 | [PR_MAP_REDUCE_ORCHESTRATION.md](PR_MAP_REDUCE_ORCHESTRATION.md) | PR map-reduce orchestration workflow |
+| [DEV_WORKSPACE.md](DEV_WORKSPACE.md) | Reusable pre-installed dev container (Codespaces/GHCR), Actions cache control and remote-code PR workflow |
 | [integration/](integration/) | Integration examples (see `integration/README-Integration.md`) |
 
 ## Layer 2 — Operations (run a live system)
