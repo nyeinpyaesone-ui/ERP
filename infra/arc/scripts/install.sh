@@ -64,7 +64,6 @@ else
 fi
 
 echo
-echo "Before production, pin :latest images to digests:"
-echo "  crane digest ghcr.io/actions/actions-runner:latest"
-echo "  crane digest docker:dind-rootless"
+echo "Upstream runner/DinD images are pinned by digest in values-erp.yaml."
+echo "After publishing the custom runner image, pin its remaining :latest tag:"
 echo "  crane digest ghcr.io/nyeinpyaesone-ui/erp-arc-runner:latest"

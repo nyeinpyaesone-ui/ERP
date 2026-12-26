@@ -37,9 +37,11 @@ requirements, plus a pre-installed ERP toolchain image.
      -f infra/arc/runner-image/Dockerfile \
      -t ghcr.io/nyeinpyaesone-ui/erp-arc-runner:latest --push .
    ```
-   Then replace `:latest` in `values-erp.yaml` and the three upstream images
-   (`ghcr.io/actions/actions-runner`, `docker:dind-rootless`) with `@sha256:...`
-   digests from `crane digest <image>`.
+   The three upstream images (`ghcr.io/actions/actions-runner`,
+   `docker:dind-rootless`) and the Dockerfile base are already pinned to
+   `@sha256:...` digests (2026-12-26). After publishing the custom image, replace
+   its remaining `:latest` reference in `values-erp.yaml` with its digest from
+   `crane digest ghcr.io/nyeinpyaesone-ui/erp-arc-runner:latest`.
 
 ## Install / upgrade
 

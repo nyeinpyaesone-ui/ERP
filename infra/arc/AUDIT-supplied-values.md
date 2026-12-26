@@ -24,14 +24,14 @@
 | `runnerGroup: "my-custom-runner-group"` | Must be an existing group; custom groups are organization-level | **Change to `"default"`** (repo is under a user account, no custom runner groups). |
 | `runnerScaleSetName: "my-awesome-scale-set"` | Registered as a System label that `runs-on` matches (`autoscalingrunnerset_controller.go`) | **Rename to `"erp-arc"`** and align workflows. |
 | `containerMode` absent, `template.spec` fully specified | Correct: chart `values.yaml:117-118` says leave `containerMode` empty when customizing the template | **Keep as-is.** |
-| `init-dind-externals` with `ghcr.io/actions/actions-runner:latest` | Matches chart `_helpers.tpl` `dind-init-container` | **Keep**; pin by digest for production; add securityContext + resources. |
+| `init-dind-externals` with `ghcr.io/actions/actions-runner:latest` | Matches chart `_helpers.tpl` `dind-init-container` | **Keep**; pinned by digest in `values-erp.yaml`; added securityContext + resources. |
 | `init-dind-rootless` (`runAsUser: 0`, `docker:dind-rootless`) | Upstream rootless setup (`/dind-etc/passwd`, `subuid`/`subgid`, `chown /dind-home`) | **Keep**; add `allowPrivilegeEscalation: false` and resource limits, but **do not drop ALL capabilities** here — `cp -a /etc/.` and `chown` need `CHOWN`/`FOWNER`/`DAC_OVERRIDE`. |
 | `dind` initContainer with `restartPolicy: Always` + `startupProbe` | Chart 0.15.1 uses native sidecars **only on Kubernetes ≥ 1.29** (`autoscalingrunnerset.yaml`) | **Version-gate.** On K8s < 1.29 remove `restartPolicy`/`startupProbe` and place `dind` in `containers`. |
 | `runner.securityContext.privileged: true` | Runner only needs `DOCKER_HOST` to talk to the DinD socket; `privileged` belongs on `dind` | **Set `privileged: false`** plus `runAsNonRoot`, `seccompProfile: RuntimeDefault`, `capabilities.drop: [ALL]`. |
 | Missing `RUNNER_WAIT_FOR_DOCKER_IN_SECONDS` | Chart default sets `"120"` so runner waits for `dockerd` readiness | **Add `"120"`.** |
 | All 5 `emptyDir` volumes unbounded (`{}`) | `emptyDir` lives on node disk (`/var/lib/kubelet/pods`); Docker data root is `$HOME/.local/share/docker` on `dind-home` | **Add `sizeLimit`** (20Gi `work`, 20Gi `dind-home`, memory-backed small limits for externals/sock/etc). |
 | No `resources` on any container | Scheduler cannot enforce CPU/RAM; noisy-neighbor and OOM risk during QEMU builds + Playwright | **Add requests/limits** (`values-erp.yaml`). |
-| `:latest` image tags | Mutable tags break reproducibility and supply-chain pinning | **Pin by digest** (`@sha256:...`) before production; `install.sh` prints the digest lookup commands. |
+| `:latest` image tags | Mutable tags break reproducibility and supply-chain pinning | Upstream runner/DinD images **pinned by digest** (`@sha256:...`); only the custom `erp-arc-runner` image remains mutable until built and published. |
 | No `imagePullPolicy` | Defaults to `Always` for `:latest`, causing pulls every pod | **Set `IfNotPresent`**, especially with digest pins. |
 | No anti-affinity / topology spread | Multiple heavy CI pods can land on one node | **Add preferred podAntiAffinity** on `app.kubernetes.io/name: erp-arc`. |
 

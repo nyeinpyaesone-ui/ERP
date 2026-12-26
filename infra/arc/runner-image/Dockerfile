@@ -15,7 +15,8 @@
 # infra/arc/values-erp.yaml to the published @sha256 digest.
 ###############################################################################
 
-FROM ghcr.io/actions/actions-runner:latest  # pin by digest before production
+# Pinned from :latest on 2026-12-26 (amd64 + arm64 OCI index)
+FROM ghcr.io/actions/actions-runner@sha256:c42d2486c3e48af611257202bf1616cceaa916d5b56d5a1c84a5a138d206e84f
 
 USER root
 
