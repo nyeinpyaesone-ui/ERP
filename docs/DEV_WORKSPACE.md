@@ -96,3 +96,5 @@ bounded storage, resources), `controller-values.yaml`, optional
   the other three actions use `GITHUB_TOKEN` only. The deploy key is a repo-scoped
   read/write SSH key that bypasses the ref-creation ruleset to push the task branch;
   PR creation still uses `GITHUB_TOKEN`.
+- The `remote-code` action always opens a pull request and never pushes directly to
+  `main`.
