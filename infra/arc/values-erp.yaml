@@ -58,7 +58,8 @@ template:
       # Copy runner externals (node, container hooks) into the shared volume so
       # dockerd can see them when creating workflow job/service containers.
       - name: init-dind-externals
-        image: ghcr.io/actions/actions-runner:latest  # pin by digest before production
+        # Pinned from :latest on 2026-12-26 (amd64 + arm64 OCI index)
+        image: ghcr.io/actions/actions-runner@sha256:c42d2486c3e48af611257202bf1616cceaa916d5b56d5a1c84a5a138d206e84f
         imagePullPolicy: IfNotPresent
         command: ["cp", "-r", "/home/runner/externals/.", "/home/runner/tmpDir/"]
         securityContext:
@@ -85,7 +86,8 @@ template:
       # Root may only be used to prepare /etc (passwd, group, subuid, subgid)
       # and chown the home emptyDir before dropping to UID 1001 in dind.
       - name: init-dind-rootless
-        image: docker:dind-rootless  # pin by digest before production
+        # Pinned from dind-rootless on 2026-12-26 (amd64 + arm64 OCI index)
+        image: docker:dind-rootless@sha256:e56c5ebc87cf108b571f65b11955793eeeda593c7ef40565e368a222c28f9ad9
         imagePullPolicy: IfNotPresent
         command:
           - sh
@@ -124,7 +126,8 @@ template:
       # remove restartPolicy/startupProbe and move this container to `containers`.
       # privileged is still required for rootless user namespaces / userns-remap.
       - name: dind
-        image: docker:dind-rootless  # pin by digest before production
+        # Pinned from dind-rootless on 2026-12-26 (amd64 + arm64 OCI index)
+        image: docker:dind-rootless@sha256:e56c5ebc87cf108b571f65b11955793eeeda593c7ef40565e368a222c28f9ad9
         imagePullPolicy: IfNotPresent
         args:
           - dockerd
@@ -166,7 +169,7 @@ template:
       - name: runner
         # Use infra/arc/runner-image/Dockerfile to bake the ERP toolchain + gh
         # CLI so workflows never need first-run installs; see WORKFLOW_CHANGES.md.
-        image: ghcr.io/nyeinpyaesone-ui/erp-arc-runner:latest  # pin by digest before production
+        image: ghcr.io/nyeinpyaesone-ui/erp-arc-runner:latest  # publish runner image, then pin @sha256 digest
         imagePullPolicy: IfNotPresent
         command: ["/home/runner/run.sh"]
         env:
