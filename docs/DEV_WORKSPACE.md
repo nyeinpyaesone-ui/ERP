@@ -27,11 +27,15 @@ a fresh random `SECRET_KEY` (never overwriting existing `.env` files).
   `.devcontainer/devcontainer.json`, builds the image, applies features, and runs setup.
 - **Local VS Code Dev Containers:** `Dev Containers: Reopen in Container` with the Docker
   extension (requires a working Docker daemon; not available on the proot/Termux host).
-- **CLI / custom Codespaces using the published image:** build with
-  `devcontainer build --workspace-folder . --image-name ghcr.io/<owner>/erp-dev-workspace:latest`
-  and set `"image": "ghcr.io/<owner>/erp-dev-workspace:latest"` in a devcontainer override.
-  Devcontainer features (`gh`, Docker) are applied by the devcontainer CLI/Codespaces on top
-  of the image; the raw Dockerfile image contains the baked language toolchains only.
+- **CLI / custom Codespaces using the published image:** the multi-arch image is published
+  at `ghcr.io/nyeinpyaesone-ui/erp-dev-workspace:latest` (floating default); pin to an
+  immutable `:sha-<short>` tag or index digest from the last verified publish in the
+  verification record below. Build with
+  `devcontainer build --workspace-folder . --image-name ghcr.io/nyeinpyaesone-ui/erp-dev-workspace:latest`
+  and set `"image": "ghcr.io/nyeinpyaesone-ui/erp-dev-workspace:latest"` in a devcontainer
+  override. Devcontainer features (`gh`, Docker) are applied by the devcontainer
+  CLI/Codespaces on top of the image; the raw Dockerfile image contains the baked language
+  toolchains only.
 
 Inside the workspace: `make test`, `make lint`, `make guard`,
 `docker compose up -d postgres redis`, `cd backend && . venv/bin/activate && uvicorn app.main:app --reload`.
@@ -43,7 +47,7 @@ with write access to the repository). Every `uses:` is pinned to a 40-char SHA.
 
 | `action` | What it does | Key inputs |
 |---|---|---|
-| `build-image` | Builds `.devcontainer/Dockerfile` with `type=gha,scope=erp-dev-workspace` buildx cache, smoke-tests the toolchain, and optionally publishes multi-arch `ghcr.io/<owner>/erp-dev-workspace:sha-<short>` (+ `:latest`) | `publish_image` (default `false` = local load + smoke test) |
+| `build-image` | Builds `.devcontainer/Dockerfile` with `type=gha,scope=erp-dev-workspace` buildx cache, smoke-tests the pre-installed toolchain on the immutable `:sha-<short>` image (pulling the published amd64 variant when publishing), and optionally publishes multi-arch `ghcr.io/<owner>/erp-dev-workspace:sha-<short>` (+ `:latest`) | `publish_image` (default `false` = local load + smoke test) |
 | `cache-report` | Lists Actions runner caches and total bytes in `$GITHUB_STEP_SUMMARY` | `cache_prefix` (empty = all) |
 | `cache-purge` | Deletes only caches whose key starts with `cache_prefix`; refuses an empty prefix | `cache_prefix` (required), `dry_run` (default `true`) |
 | `remote-code` | On a GitHub-hosted runner with cached Python 3.11 / Node 24 deps, runs `opencode run --auto` with `task_prompt`, commits changes to `workspace/remote-<run_id>-<attempt>` and opens a PR | `task_prompt` (required), `base_ref`, `model`; requires `OPENCODE_API_KEY` and `REMOTE_CODE_DEPLOY_KEY` secrets |
@@ -89,8 +93,17 @@ bounded storage, resources), `controller-values.yaml`, optional
   `51980629386` success (1m14s) opened PR #233 with exactly the requested 2-line doc
   change on `workspace/remote-51980629386-1`; `main` was never pushed to directly.
   PR #233 CodeQL analyses passed and main push CI `51980941904` at `138b6fea` succeeded.
-- `infra/arc/scripts/validate.sh` passed offline; `helm template`, cluster install and
-  live ARC CI remain unverified (no K8s/helm/kubectl on this host).
+- Published GHCR image verified on `main` (`98854870`, PR #235 merged, CI `51991449035`
+  success): dispatch `51991496409` (`build-image`, `publish_image=true`, 6m56s) succeeded;
+  `docker buildx imagetools inspect` confirmed `linux/amd64` + `linux/arm64` + provenance
+  attestations at index digest `sha256:0a02924ac217de1567b881762b9fc7ed397838a208e83983dd6c774bc9926d89`,
+  public visibility. On that run the toolchain smoke test was skipped (it was gated on
+  `publish_image=false`); PR #236 removes the gate and pulls/runs the published amd64
+  variant from the immutable `:sha-<short>` tag on publish dispatches.
+- `infra/arc/scripts/validate.sh` passed offline; upstream ARC runner + DinD images are
+  pinned by digest (PR #235). `helm template`, cluster install and live ARC CI remain
+  unverified (no K8s/helm/kubectl on this host); the custom `erp-arc-runner:latest` image
+  is still unpinned until built and published.
 - This host has no Docker daemon and no backend venv; **do not run local tests, builds, or
   containers here**. Verify image build/cache/remote-code through GitHub Actions
   (`gh run watch`, `gh run view --log-failed`).
