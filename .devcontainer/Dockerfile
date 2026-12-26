@@ -51,7 +51,12 @@ RUN cd /opt/erp-deps/frontend \
 # and node_modules (e.g. when adding a package inside the workspace).
 RUN chown -R node:node /opt/erp-venv /opt/erp-deps
 
+# Login shells (`bash -lc`, VS Code terminals) reset PATH from /etc/profile;
+# persist the venv PATH there so `python`, `pytest`, `ruff`, `black` work in any shell.
+RUN printf 'export PATH="/opt/erp-venv/bin:$PATH"\n' > /etc/profile.d/erp-venv.sh \
+    && chmod 644 /etc/profile.d/erp-venv.sh
+
 # Verify the pre-installed toolchain at image build time; a broken base image
 # or dependency resolution must fail the build, not the developer's first run.
-RUN python --version && pytest --version && ruff --version && black --version \
-    && node --version && npm --version && psql --version && redis-cli --version
+RUN bash -lc 'python --version && pytest --version && ruff --version && black --version \
+    && node --version && npm --version && psql --version && redis-cli --version'
