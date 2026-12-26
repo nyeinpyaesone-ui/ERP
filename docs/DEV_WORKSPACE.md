@@ -28,9 +28,10 @@ a fresh random `SECRET_KEY` (never overwriting existing `.env` files).
 - **Local VS Code Dev Containers:** `Dev Containers: Reopen in Container` with the Docker
   extension (requires a working Docker daemon; not available on the proot/Termux host).
 - **CLI / custom Codespaces using the published image:** the multi-arch image is published
-  at `ghcr.io/nyeinpyaesone-ui/erp-dev-workspace:latest` (immutable commit tag
-  `:sha-9885487`, index digest `sha256:0a02924ac217de1567b881762b9fc7ed397838a208e83983dd6c774bc9926d89`).
-  Build with `devcontainer build --workspace-folder . --image-name ghcr.io/nyeinpyaesone-ui/erp-dev-workspace:latest`
+  at `ghcr.io/nyeinpyaesone-ui/erp-dev-workspace:latest` (floating default); pin to an
+  immutable `:sha-<short>` tag or index digest from the last verified publish in the
+  verification record below. Build with
+  `devcontainer build --workspace-folder . --image-name ghcr.io/nyeinpyaesone-ui/erp-dev-workspace:latest`
   and set `"image": "ghcr.io/nyeinpyaesone-ui/erp-dev-workspace:latest"` in a devcontainer
   override. Devcontainer features (`gh`, Docker) are applied by the devcontainer
   CLI/Codespaces on top of the image; the raw Dockerfile image contains the baked language
@@ -96,8 +97,9 @@ bounded storage, resources), `controller-values.yaml`, optional
   success): dispatch `51991496409` (`build-image`, `publish_image=true`, 6m56s) succeeded;
   `docker buildx imagetools inspect` confirmed `linux/amd64` + `linux/arm64` + provenance
   attestations at index digest `sha256:0a02924ac217de1567b881762b9fc7ed397838a208e83983dd6c774bc9926d89`,
-  public visibility. The smoke-test step now pulls and runs the published amd64 variant
-  (previously it ran only for `publish_image=false`).
+  public visibility. On that run the toolchain smoke test was skipped (it was gated on
+  `publish_image=false`); PR #236 removes the gate and pulls/runs the published amd64
+  variant from the immutable `:sha-<short>` tag on publish dispatches.
 - `infra/arc/scripts/validate.sh` passed offline; upstream ARC runner + DinD images are
   pinned by digest (PR #235). `helm template`, cluster install and live ARC CI remain
   unverified (no K8s/helm/kubectl on this host); the custom `erp-arc-runner:latest` image

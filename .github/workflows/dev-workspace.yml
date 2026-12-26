@@ -176,11 +176,11 @@ jobs:
           PUBLISH_IMAGE: ${{ inputs.publish_image }}
         run: |
           set -euo pipefail
-          # metadata-action emits :latest before :sha-<short> when publishing;
-          # prefer the immutable commit tag so the smoke test cannot hit a
-          # concurrently moved :latest.
+          # Prefer the immutable :sha-<short> tag (do not assume metadata-action
+          # tag order, and never test a concurrently moved :latest).
           image="$(printf '%s\n' "$IMAGE_TAG" | awk '/:sha-[0-9a-f]+$/ {print; exit}')"
           image="${image:-$(printf '%s\n' "$IMAGE_TAG" | head -n1)}"
+          echo "PUBLISHED_SHA_IMAGE=$image" >> "$GITHUB_ENV"
           # When publishing, buildx pushes a multi-arch index that cannot be
           # loaded into the local daemon; pull the amd64 variant to smoke-test
           # the exact published artifact, not just its manifest.
@@ -196,8 +196,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/erp-dev-workspace:latest"
-          docker buildx imagetools inspect "$image"
+          docker buildx imagetools inspect "ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/erp-dev-workspace:latest"
+          docker buildx imagetools inspect "$PUBLISHED_SHA_IMAGE"
 
   remote-code:
     name: Remote Code Task (PR)
