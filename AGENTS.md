@@ -14,10 +14,11 @@ open threads). Never duplicate state here; link instead.
   - Alembic chain: `backend/alembic/versions/` 001→009 (9 revisions).
 - `backend/frontend-react/` — the ONLY real frontend (Vite 6 + React 18, JSX only; no tsconfig.json). Pages/contexts must not import `axios` directly or define a per-page `API_URL`; use the shared `src/api/axios` instance (token interceptor + 401 handling). `src/api/single-client.test.js` enforces those two checks; `AIChat.jsx` uses `fetch` for streaming (allowed by the test).
 - `mobile/` — Expo app (tsconfig.json, no app.json); not built in CI.
-- `infra/k8s/` — kustomize scaffold, not wired to CI.
+- `infra/k8s/` — kustomize scaffold, not wired to CI; `infra/arc/` — optional ARC self-hosted runner scale-set (activation prerequisites under CI & deploy).
 - Root `docker-compose.yml` is the real compose; `backend/docker-compose.yml` is nested and unused.
-- Root `Makefile` (install/dev/build/test/clean/docker-up/down/push/status/lint/guard).
-- Micro-details: `.opencode/skills/erp-backend`, `erp-frontend`, `erp-ops` (can lag; code wins).
+- Root `Makefile` (install/dev/build/test/clean/docker-up/down/push/status/lint/guard, plus `jev-detect`/`jev-intercept-start`/`jev-intercept-judge`/`jev-validate`).
+- Micro-details: `.opencode/skills/` — `erp-backend`, `erp-frontend`, `erp-ops`, `jev-dynamic-detect`, `jev-intercept`, `pr-map-reduce` (can lag; code wins).
+- Ship pipeline state: `.ship/state.yml` (phase/gate fields — never hand-edit) + `.ship/gates/` scorecards + `.ship/handoffs/`.
 
 ## Commands
 
@@ -62,16 +63,18 @@ Repo: `make test`, `make lint`, `make guard`.
 
 ## CI & deploy
 
-- Workflows: ci.yml, codeql.yml, ghcr-publish.yml, monitoring.yml, opencode.yml, pr-map-reduce-orchestrator.yml, release.yml.
+- Workflows: ci.yml, codeql.yml, dev-workspace.yml, ghcr-publish.yml, monitoring.yml, opencode.yml, pr-map-reduce-orchestrator.yml, release.yml.
 - ci.yml flow: Gitleaks → Deploy Configuration → Code Quality (ruff+black enforced, mypy advisory) → Tests → Frontend Build → Browser QA → Build Backend/Frontend Image → Security Scan (Trivy) → Publish Images / Deploy to Staging / Deploy to Production / Roll Back Production.
 - push to main or v* tag triggers CI; PR targets main; workflow_dispatch is the manual path. **No push deploys automatically**: staging requires manual dispatch on `main` with `deploy_staging=true`; production/rollback require manual dispatch on a `v*` tag with `deploy_production=true` or `rollback_production`, plus `can_deploy_*` secrets and a successful `publish-images` job.
+- dev-workspace.yml is dispatch-only: `build-image` (publishes multi-arch `ghcr.io/nyeinpyaesone-ui/erp-dev-workspace` when `publish_image=true`), `cache-report`, `cache-purge`, `remote-code`. `remote-code` runs a coding agent headless and opens a PR — it never pushes to `main`; requires `OPENCODE_API_KEY` + `REMOTE_CODE_DEPLOY_KEY`. Ledger: `docs/DEV_WORKSPACE.md`.
 - ghcr-publish.yml publishes multi-arch images to GHCR after a successful CI push on main/v*; keyless Cosign signing.
 - Deploy path: `scripts/deploy-blue-green.sh <env> <version> [--rollback]`; staging/production on separate hosts.
 - Every workflow `uses:` is pinned to a 40-char SHA with a version comment; Trivy is the only container scanner (Snyk removed).
+- PR heads can carry unrelated third-party GitHub App check suites that stay queued forever; merge with `gh pr merge --squash --admin` only after every ERP check (github-actions + github-advanced-security runs) is green on the head SHA.
 
 ## Where detail lives
 
-- `README.md`, `docs/` (ONBOARDING, API_SUMMARY, BLUE_GREEN_DEPLOYMENT, TROUBLESHOOTING, DATABASE_MIGRATIONS, TESTING, GITHUB_SECRETS, DEV_WORKSPACE).
+- `docs/README.md` is the index for `docs/` (start with ONBOARDING, EXECUTION_PROCESS, DEV_WORKSPACE, GITHUB_SECRETS, BLUE_GREEN_DEPLOYMENT, OPERATIONS_RUNBOOK, PR_MAP_REDUCE_ORCHESTRATION).
 - `.devcontainer/` + `.github/workflows/dev-workspace.yml` — reusable pre-installed dev workspace (Codespaces/local/GHCR), cache control, and remote-code PR dispatch; see `docs/DEV_WORKSPACE.md`.
-- `infra/arc/` — optional ARC self-hosted runner scale-set package (rootless DinD values, controller scope, workflow routing, install/validate scripts, pre-installed runner image); see `infra/arc/README.md`.
+- `infra/arc/` — optional ARC self-hosted runner scale-set package (rootless DinD values, controller scope, workflow routing, install/validate scripts, pre-installed runner image); see `infra/arc/README.md`. Activation needs owner infrastructure first: K8s ≥1.29 + `helm`/`kubectl`, an `erp-arc-github` secret, a published digest-pinned `erp-arc-runner` image, and the `ERP_ARC_RUNNER=erp-arc` variable (unset ⇒ every workflow stays on `ubuntu-latest`).
 - `AGENTS PROFILE/` (state) and `.opencode/skills/`.
