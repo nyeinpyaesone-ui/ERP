@@ -1,0 +1,31 @@
+# ARC controller (gha-runner-scale-set-controller v0.15.1)
+# Least-privilege mode: watch only the `arc-runners` namespace instead of the
+# whole cluster (flags.watchSingleNamespace, chart values.yaml lines 115-117).
+replicaCount: 1
+
+flags:
+  watchSingleNamespace: "arc-runners"
+  logLevel: "info"
+  logFormat: "json"
+
+# 35s (chart default) stays above controller-runtime's 30s graceful shutdown.
+terminationGracePeriodSeconds: 35
+
+podSecurityContext:
+  runAsNonRoot: true
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi

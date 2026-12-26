@@ -1,0 +1,67 @@
+name: Production Health Monitoring
+
+on:
+  schedule:
+    # Every 15 minutes; GitHub may delay scheduled runs under load.
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-health-monitoring
+  cancel-in-progress: false
+
+jobs:
+  health:
+    name: Probe production health and readiness
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Probe /health and /ready
+        env:
+          PRODUCTION_DOMAIN: ${{ vars.PRODUCTION_DOMAIN }}
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          TEAMS_WEBHOOK_URL: ${{ secrets.TEAMS_WEBHOOK_URL }}
+          EMAIL_RECIPIENTS: ${{ secrets.EMAIL_RECIPIENTS }}
+        run: |
+          set -euo pipefail
+          if [ -z "${PRODUCTION_DOMAIN}" ]; then
+            echo "::notice::PRODUCTION_DOMAIN is not configured; skipping production probes."
+            exit 0
+          fi
+          base="https://${PRODUCTION_DOMAIN}"
+          failed=0
+          detail=""
+
+          health="$(curl -fsS --max-time 10 --retry 2 --retry-delay 2 "${base}/health" || true)"
+          if [ "$(printf '%s' "${health}" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("status",""))' 2>/dev/null || true)" != "healthy" ]; then
+            failed=1
+            detail="${detail} health=$(printf '%s' "${health}" | head -c 120)"
+          fi
+
+          ready="$(curl -fsS --max-time 10 --retry 2 --retry-delay 2 "${base}/ready" || true)"
+          ready_status="$(printf '%s' "${ready}" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("status",""))' 2>/dev/null || true)"
+          if [ "${ready_status}" != "ready" ]; then
+            failed=1
+            detail="${detail} ready=${ready_status:-unreachable} body=$(printf '%s' "${ready}" | head -c 160)"
+          fi
+
+          if [ "${failed}" -ne 0 ]; then
+            echo "::error::Production health probe failed:${detail}"
+            {
+              echo "### Production health alert"
+              echo ""
+              echo "Target: ${base}"
+              echo "Failure:${detail}"
+              echo "Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            } >> "$GITHUB_STEP_SUMMARY"
+            bash scripts/notify.sh health production "${GITHUB_SHA:-unknown}" failure "${detail}" || true
+            exit 1
+          fi
+          echo "Production /health healthy and /ready ready at ${base}"

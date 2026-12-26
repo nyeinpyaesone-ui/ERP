@@ -1,18 +1,28 @@
 import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { Search as SearchIcon, Loader2, Filter, X } from 'lucide-react';
 import { useSearch } from '../hooks/useSearch';
 
+// Values must match the entity types indexed by SearchService.
 const entityTypes = [
   { value: 'all', label: 'All' },
-  { value: 'customers', label: 'Customers' },
-  { value: 'products', label: 'Products' },
-  { value: 'orders', label: 'Orders' },
-  { value: 'invoices', label: 'Invoices' },
-  { value: 'employees', label: 'Employees' },
-  { value: 'projects', label: 'Projects' },
-  { value: 'tickets', label: 'Tickets' },
-  { value: 'documents', label: 'Documents' },
+  { value: 'contact', label: 'Contacts' },
+  { value: 'company', label: 'Companies' },
+  { value: 'product', label: 'Products' },
+  { value: 'employee', label: 'Employees' },
+  { value: 'document', label: 'Documents' },
 ];
+
+const entityRoutes = {
+  contact: '/crm',
+  company: '/crm',
+  product: '/inventory',
+  employee: '/hr',
+  document: '/documents',
+};
+
+const formatMetadataValue = (value) =>
+  typeof value === 'string' || typeof value === 'number' ? String(value) : JSON.stringify(value);
 
 export default function Search() {
   const { query, setQuery, results, total, facets, loading, error, search, clearSearch } = useSearch();
@@ -87,34 +97,50 @@ export default function Search() {
           )}
         </div>
 
-        {results.map((result, index) => (
-          <div
-            key={`${result.type}-${result.id}-${index}`}
-            className="p-4 border rounded-lg hover:bg-gray-50 transition-colors"
-          >
+        {results.map((result, index) => {
+          const type = result.entity_type || result.type || 'record';
+          const route = entityRoutes[type];
+          const card = (
             <div className="flex items-start gap-3">
               <div className="shrink-0 w-10 h-10 rounded-lg bg-blue-100 flex items-center justify-center">
                 <SearchIcon className="w-5 h-5 text-blue-600" />
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2">
-                  <h4 className="font-medium text-gray-900 truncate">{result.title || result.name || 'Untitled'}</h4>
+                  <h4 className="font-medium text-gray-900 truncate">
+                    {result.title || result.name || 'Untitled'}
+                  </h4>
                   <span className="px-2 py-0.5 text-xs bg-gray-100 text-gray-600 rounded capitalize">
-                    {result.type}
+                    {type}
                   </span>
                 </div>
                 <p className="mt-1 text-sm text-gray-500 truncate">
-                  {result.description || result.email || result.phone || 'No description'}
+                  {result.content_preview || result.description || result.email || result.phone || 'No description'}
                 </p>
-                <div className="mt-2 flex items-center gap-2 text-xs text-gray-400">
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-gray-400">
                   {result.metadata && Object.entries(result.metadata).map(([k, v]) => (
-                    <span key={k}>{k}: {v}</span>
+                    <span key={k}>{k}: {formatMetadataValue(v)}</span>
                   ))}
                 </div>
               </div>
             </div>
-          </div>
-        ))}
+          );
+          const key = `${type}-${result.entity_id ?? result.id ?? index}-${index}`;
+          return route ? (
+            <Link
+              key={key}
+              to={route}
+              aria-label={`Open ${result.title || type} in ${route}`}
+              className="block p-4 border rounded-lg hover:bg-gray-50 transition-colors"
+            >
+              {card}
+            </Link>
+          ) : (
+            <div key={key} className="p-4 border rounded-lg">
+              {card}
+            </div>
+          );
+        })}
       </div>
     );
   };

@@ -1,0 +1,133 @@
+project: ERP SOLUTION
+type: saas
+current_phase: 7
+pipeline_status: building
+updated: '2026-12-25'
+run_id: null
+mode: standard
+last_completed_phase: 6
+context:
+  policy: .ship/context-policy.yml
+  last_pack: .ship/context/5750ab6f9a0a/6-prod_prep.yml
+handoffs:
+  2_spec: .ship/handoffs/2-spec.yml
+  3_build: .ship/handoffs/3-build.yml
+  5_fix: .ship/handoffs/5-fix.yml
+  6_prod_prep: .ship/handoffs/6-prod_prep.yml
+template_provenance:
+  plugin_version: 0.10.5
+  scaffolded: '2026-12-24'
+  baseline_dir: .ship/baseline/0.10.5
+phases:
+  0_idea:
+    status: todo
+    gate_passed: false
+  1_research:
+    status: todo
+    gate_passed: false
+    commit_sha: null
+    checked_at: null
+    judge:
+      score: null
+      threshold: 80
+    checks:
+      oss_verdict: null
+  2_spec:
+    status: todo
+    gate_passed: false
+    commit_sha: null
+    checked_at: null
+    judge:
+      score: null
+      threshold: 80
+    checks:
+      acceptance_machine_checkable: null
+  3_build:
+    status: done
+    gate_passed: true
+    commit_sha: 092c11770153681d86d09a3bb4e210b3d7518f75
+    checked_at: '2026-12-24T22:45:23Z'
+    checks:
+      build: true
+      tests: true
+      lint: true
+      secret_scan: true
+      envs_wired: true
+  4_qa:
+    status: done
+    gate_passed: true
+    commit_sha: c9e5fccd28af3b2142d589582e5c505add2b06ee
+    checked_at: '2026-12-25T01:49:37Z'
+    judge:
+      score: 93
+      threshold: 80
+    qa:
+      execution_status: complete
+      panel_verified: true
+      findings_count: 27
+      verified_critical: 1
+      verified_major: 12
+  5_fix:
+    status: done
+    gate_passed: true
+    commit_sha: 53285381f48b098d6a3bc0d2fe2d3138ab2e952a
+    checked_at: '2026-12-25T05:05:21Z'
+    fix:
+      verified_critical: 0
+      verified_major: 0
+      required_tests_green: true
+      quality_clean: true
+  6_prod_prep:
+    status: done
+    gate_passed: true
+    commit_sha: 42844f5202815c428438d09d6563708f2dd1d586
+    checked_at: '2026-12-25T09:03:30Z'
+    checks:
+      runbook: true
+      ci_generated: true
+      backup_plan: true
+  7_provision:
+    status: todo
+    gate_passed: false
+    commit_sha: null
+    checked_at: null
+    checks:
+      ssh_key_only: null
+      firewall: null
+      services: null
+      timers: null
+      backup_restore_test: null
+      staging_reachable: null
+  8_deploy:
+    status: todo
+    gate_passed: false
+    commit_sha: null
+    checked_at: null
+    checks:
+      artifact_equal: null
+      staging_smoke: null
+      prod_smoke: null
+      rollback_point: null
+      deploy_log: null
+  9_monitor:
+    status: todo
+    gate_passed: false
+    checks:
+      alert_fires: null
+      error_review: null
+      metrics_tracked: null
+      backup_ok: null
+      docs_updated: null
+      next_queued: null
+signoffs: []
+prod:
+  url: null
+  staging_url: null
+  last_deploy: null
+  artifact: null
+  promotion_record: null
+  rollback_point: null
+signals:
+  deploy_frequency: null
+  change_fail_rate: null
+  recovery_time: null

@@ -71,7 +71,7 @@ module = [
     "fastapi.*",
     "starlette.*",
     "jwt.*",
-    "passlib.*",
+    "bcrypt.*",
     "redis.*",
 ]
 ignore_missing_imports = true

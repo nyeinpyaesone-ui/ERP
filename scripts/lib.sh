@@ -577,35 +577,17 @@ erp_wait_for_health() {
 # one is immediately usable by the other: the certificate path here is the
 # in-container path that docker-compose.prod.yml bind-mounts at
 # /etc/nginx/ssl, and it matches the layout certbot is pointed at.
-erp_render_ssl_conf() {
-    local domain="$1"
-    local out="${ERP_NGINX_DIR}/ssl.conf"
-    mkdir -p "${ERP_NGINX_DIR}"
-    cat > "${out}" <<EOF
-# Auto-generated SSL config for ${domain}
-# DO NOT EDIT MANUALLY - regenerate with ./install.sh or ./scripts/setup-ssl.sh
-
-server {
-    listen 80;
-    server_name ${domain};
-
-    location /.well-known/acme-challenge/ {
-        root /var/www/certbot;
-        try_files \$uri =404;
-    }
-
-    location / {
-        return 301 https://\$host\$request_uri;
-    }
-}
+_erp_emit_tls_server() {
+    local server_name="$1" cert_domain="$2" out="$3"
+    cat >> "${out}" <<EOF
 
 server {
     listen 443 ssl;
     http2 on;
-    server_name ${domain};
+    server_name ${server_name};
 
-    ssl_certificate /etc/nginx/ssl/live/${domain}/fullchain.pem;
-    ssl_certificate_key /etc/nginx/ssl/live/${domain}/privkey.pem;
+    ssl_certificate /etc/nginx/ssl/live/${cert_domain}/fullchain.pem;
+    ssl_certificate_key /etc/nginx/ssl/live/${cert_domain}/privkey.pem;
 
     ssl_protocols TLSv1.2 TLSv1.3;
     ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384;
@@ -667,9 +649,49 @@ server {
     }
 }
 EOF
-    erp_success "nginx TLS block written to ${out}"
 }
 
+# Single source of truth for the generated 443 server blocks. The first domain
+# owns the certificate directory; extra domains (e.g. app.<base> alongside
+# api.<base>) share that SAN certificate and receive their own TLS block.
+# install.sh and scripts/setup-ssl.sh both call this, which is why a certificate
+# obtained by one is immediately usable by the other: the certificate path here
+# is the in-container path that docker-compose.prod.yml bind-mounts at
+# /etc/nginx/ssl, and it matches the layout certbot is pointed at.
+erp_render_ssl_conf() {
+    local cert_domain="$1"
+    shift
+    local out="${ERP_NGINX_DIR}/ssl.conf"
+    local http_names="${cert_domain}"
+    local extra
+    for extra in "$@"; do
+        http_names="${http_names} ${extra}"
+    done
+    mkdir -p "${ERP_NGINX_DIR}"
+    cat > "${out}" <<EOF
+# Auto-generated SSL config for ${http_names}
+# DO NOT EDIT MANUALLY - regenerate with ./install.sh or ./scripts/setup-ssl.sh
+
+server {
+    listen 80;
+    server_name ${http_names};
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+        try_files \$uri =404;
+    }
+
+    location / {
+        return 301 https://\$host\$request_uri;
+    }
+}
+EOF
+    _erp_emit_tls_server "${cert_domain}" "${cert_domain}" "${out}"
+    for extra in "$@"; do
+        _erp_emit_tls_server "${extra}" "${cert_domain}" "${out}"
+    done
+    erp_success "nginx TLS block written to ${out}"
+}
 # Validate the candidate configuration before reloading, so a typo can never
 # take the running proxy down. Returns non-zero when nginx is not up yet.
 erp_reload_nginx() {

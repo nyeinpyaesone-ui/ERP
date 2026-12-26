@@ -1,7 +1,7 @@
 services:
   # PostgreSQL Database
   postgres:
-    image: postgres:15-alpine
+    image: postgres:15-alpine@sha256:9b8a3e9df409af98166c2faa940273f65a7a09fe4d5639c12027106aaaf3f8c1
     container_name: erp_solution-postgres
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
@@ -19,7 +19,7 @@ services:
 
   # Redis Cache
   redis:
-    image: redis:7-alpine
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     container_name: erp_solution-redis
     ports:
       - "6379:6379"
@@ -71,7 +71,7 @@ services:
   # model-runtime changes silently. ollama/ollama publishes linux/amd64 and
   # linux/arm64 manifests, so this works on ARM Linux hosts out of the box.
   ollama:
-    image: ollama/ollama:0.9.6
+    image: ollama/ollama:0.9.6@sha256:f478761c18fea69b1624e095bce0f8aab06825d09ccabcd0f88828db0df185ce
     container_name: erp_solution-ollama
     ports:
       - "11434:11434"

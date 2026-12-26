@@ -189,20 +189,26 @@ run_smoke_tests() {
     
     info "Running smoke tests against ${color} environment..."
     
-    # Test health endpoint (use wget which is in alpine)
-    if ! docker exec "${backend_container}" wget -q --spider http://localhost:8000/health > /dev/null 2>&1; then
+    # Probe with Python stdlib (the runtime image intentionally omits wget/curl).
+    probe() {
+        docker exec "${backend_container}" python -c \
+            "import sys, urllib.request; urllib.request.urlopen(sys.argv[1], timeout=5)" \
+            "$1" > /dev/null 2>&1
+    }
+
+    if ! probe http://localhost:8000/health; then
         error "Health check failed"
         return 1
     fi
-    
+
     # Test readiness endpoint
-    if ! docker exec "${backend_container}" wget -q --spider http://localhost:8000/ready > /dev/null 2>&1; then
+    if ! probe http://localhost:8000/ready; then
         error "Readiness check failed"
         return 1
     fi
-    
+
     # Test API root
-    if ! docker exec "${backend_container}" wget -q --spider http://localhost:8000/ > /dev/null 2>&1; then
+    if ! probe http://localhost:8000/; then
         error "API root check failed"
         return 1
     fi

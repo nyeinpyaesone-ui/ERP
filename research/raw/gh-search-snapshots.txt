@@ -1,0 +1,13 @@
+# gh search snapshots (2026-12-26, limited-surface evidence; websearch/webfetch unavailable)
+## "ERP"
+- erpnext (Frappe) ~42505 stars: "Free and Open Source Enterprise Resource Planning (ERP)"
+- jshERP ~4813 stars: SpringBoot SaaS ERP (CN), inventory+finance focus
+- idurar-erp-crm ~9024 stars: Node.js/React ERP/CRM
+- aureuserp ~12548 stars: Free Open Source ERP (Laravel/PHP)
+- Django-ERP ~1488 stars: Django ERP
+## "enterprise resource planning"
+- erpnext (42505), wp-erp (702, WordPress), Pandora-ERP (128, PyQt5/Postgres), eairp (186, SaaS AI ERP)
+## "open source ERP"
+- Odoo docs/community (odoo/odoo referenced in ecosystem), dolibarr, metasfresh, erpnext dominate
+## "AI ERP"
+- eairp (186), Lychee-OS-Demo (45), Awesome-Vertical-AI-ERP (8) — fragmented/small; no dominant OSS AI-ERP standard

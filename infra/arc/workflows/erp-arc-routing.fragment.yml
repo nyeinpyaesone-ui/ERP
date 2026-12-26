@@ -1,0 +1,16 @@
+# Reference fragment only — NOT loaded by GitHub Actions (lives under infra/arc/).
+# Copy the `runs-on` expression into jobs in .github/workflows/ci.yml and
+# .github/workflows/dev-workspace.yml. See ../WORKFLOW_CHANGES.md.
+
+jobs:
+  example-arc-eligible-job:
+    name: Example ARC-eligible job
+    runs-on: ${{ ((github.event_name != 'pull_request' && github.event_name != 'pull_request_target') || github.event.pull_request.head.repo.full_name == github.repository) && (vars.ERP_ARC_RUNNER || 'ubuntu-latest') || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    steps:
+      - name: Verify Docker daemon and pre-installed ERP toolchain
+        run: |
+          set -euo pipefail
+          docker info --format '{{.ServerVersion}}'
+          python --version && pytest --version && ruff --version && black --version
+          node --version && npm --version && gh --version && jq --version

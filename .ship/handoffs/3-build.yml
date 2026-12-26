@@ -1,0 +1,36 @@
+schema_version: 1
+phase: 3
+phase_name: build
+status: completed
+commit_sha: "62c5bd1b529cf6d2379ed9beb7127a1d93d4864d"
+decisions:
+  - "Pinned SQLAlchemy 2.0.52 so postgresql:// uses psycopg2 as documented"
+  - "Renumbered tenancy migration to 009 after 008 to eliminate duplicate 005 head"
+  - "Added Tenant ORM model and included its table in the RBAC seed test schema"
+  - "Replaced removed lucide-react Slack icon with Hash in Integrations page"
+  - "Kept existing ERP scaffold/env files and only fixed build blockers"
+changed_files:
+  - "backend/requirements.txt"
+  - "backend/alembic/versions/009_add_tenancy_support.py"
+  - "backend/app/models.py"
+  - "backend/app/tests/test_rbac_seed.py"
+  - "backend/frontend-react/src/pages/Integrations.jsx"
+artifacts:
+  - { path: "backend/frontend-react/dist/", status: generated }
+verification:
+  - { command: "alembic upgrade head (fresh DB)", status: passed, evidence: ".ship/logs/3-build/alembic.log" }
+  - { command: "pytest app/tests (297)", status: passed, evidence: ".ship/logs/3-build/pytest.log" }
+  - { command: "ruff check .", status: passed, evidence: ".ship/logs/3-build/backend-ruff.log" }
+  - { command: "black --check .", status: passed, evidence: ".ship/logs/3-build/backend-black.log" }
+  - { command: "npm run lint", status: passed, evidence: ".ship/logs/3-build/frontend-lint.log" }
+  - { command: "npm test (108)", status: passed, evidence: ".ship/logs/3-build/frontend-test.log" }
+  - { command: "npm run build", status: passed, evidence: ".ship/logs/3-build/frontend-build.log" }
+  - { command: "gitleaks detect", status: passed, evidence: ".ship/logs/3-build/gitleaks.log" }
+open_findings:
+  - "Advisory mypy reports 288 errors in 38 files (CI continue-on-error); not blocking build."
+  - "purchase_orders/tenancy modules import models (PurchaseOrder, PurchaseOrderItem, POApproval, Vendor) absent from app.models; test_purchase_orders.py is outside pytest testpaths."
+  - "docker compose config could not run locally due to podman uidmap error; static env wiring passed."
+risks:
+  - "Current branch 'opencode/workspace' is not in CI workflow branches ['main']."
+next_phase_inputs:
+  - "Run QA panel on backend security/auth, tenancy, migrations, frontend UX/a11y and devops."

@@ -116,6 +116,7 @@ CATALOGUE_ENFORCED = (
     "ai.py",
     "integrations.py",
     "jev_intercept.py",
+    "purchase_orders.py",
 )
 
 

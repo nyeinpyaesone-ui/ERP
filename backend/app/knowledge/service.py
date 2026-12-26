@@ -1,6 +1,6 @@
 from typing import Any
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
@@ -8,7 +8,7 @@ class KnowledgeQuery(BaseModel):
     query: str
     category_id: int | None = None
     difficulty: str | None = None
-    limit: int = 5
+    limit: int = Field(default=5, ge=1, le=50)
 
 
 class KnowledgeService:
@@ -67,8 +67,11 @@ class KnowledgeService:
         if query.category_id:
             sql += " AND category_id = :category_id"
             params["category_id"] = query.category_id
+        if query.difficulty:
+            sql += " AND difficulty = :difficulty"
+            params["difficulty"] = query.difficulty
 
-        sql += " LIMIT :limit"
+        sql += " ORDER BY title, id LIMIT :limit"
         result = await self.db.execute(sql, params)
         rows = result.fetchall()
 

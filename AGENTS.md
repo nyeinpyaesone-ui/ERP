@@ -1,100 +1,77 @@
 # ERP SOLUTION — Agent Instructions
 
-FastAPI backend + Vite/React PWA (canonical frontend) + Expo mobile, deployed by GitHub Actions blue-green.
-This file owns **repo facts**. `AGENTS PROFILE/MEMORY.md` (auto-loaded via `opencode.json`) owns **live state and drift** — never duplicate state here.
+Repo facts for OpenCode sessions. `opencode.json` also loads
+`AGENTS PROFILE/MEMORY.md` — that file owns live state/drift (verified counts,
+open threads). Never duplicate state here; link instead.
 
-## Layout & ownership
+## Repo map
 
-```
-backend/                       # the only backend (FastAPI)
-  app/main.py                  # create_app() factory + ROUTER_MOUNTS — the single router registry (21 mounts)
-  app/models.py                # ALL 39 SQLAlchemy models (sync Session). Never split without updating alembic/env.py
-  app/config.py                # Pydantic Settings; reads ./.env
-  app/permissions_catalogue.py # single source of truth: resources, actions, role grants
-  app/services/permissions.py  # has_permission / get_user_permissions live ONLY here
-  app/routers/ (21) · app/services/ · app/tests/ · alembic/versions/ (001→008)
-  pytest.ini                   # the ACTIVE pytest config — see Testing
-  frontend-react/              # canonical frontend (see below)
-  docker-compose.yml           # nested and UNUSED — the root compose file is the real one
-backend/frontend-react/        # the ONLY real frontend (Vite 6 + React 18 PWA)
-mobile/                        # Expo app — unverified, no app.json, never built in CI
-scripts/lib.sh                 # shared helpers sourced by deploy/backup/rollback scripts
-infra/k8s/                     # kustomize base + overlays (not exercised in this environment)
-```
-
-- **`backend/frontend-react` is the only frontend.** `/frontend` was deleted (it was broken). Never recreate it, never repoint CI at it.
-- Workflows: `ci.yml`, `codeql.yml`, `opencode.yml`, `release.yml`. Every `uses:` is pinned to a 40-char SHA with a `# vX.Y.Z` comment — Dependabot updates those natively. Do not add unpinned actions or reintroduce Snyk (removed; Trivy is the only container scanner).
+- `backend/` — the only backend (FastAPI + SQLAlchemy + Alembic).
+  - `backend/app/main.py` — `create_app()` factory + `ROUTER_MOUNTS` (22 mounts; the only router registry). Module-level `app = create_app()` for uvicorn.
+  - `backend/app/models.py` — ALL SQLAlchemy models (45 classes). Never split without updating alembic/env.py imports.
+  - `backend/app/permissions_catalogue.py` — single source of truth for resources/actions/role grants.
+  - `backend/pytest.ini` — ACTIVE pytest config (pytest.ini beats `[tool.pytest.ini_options]` in pyproject).
+  - Alembic chain: `backend/alembic/versions/` 001→009 (9 revisions).
+- `backend/frontend-react/` — the ONLY real frontend (Vite 6 + React 18, JSX only; no tsconfig.json). Pages/contexts must not import `axios` directly or define a per-page `API_URL`; use the shared `src/api/axios` instance (token interceptor + 401 handling). `src/api/single-client.test.js` enforces those two checks; `AIChat.jsx` uses `fetch` for streaming (allowed by the test).
+- `mobile/` — Expo app (tsconfig.json, no app.json); not built in CI.
+- `infra/k8s/` — kustomize scaffold, not wired to CI.
+- Root `docker-compose.yml` is the real compose; `backend/docker-compose.yml` is nested and unused.
+- Root `Makefile` (install/dev/build/test/clean/docker-up/down/push/status/lint/guard).
+- Micro-details: `.opencode/skills/erp-backend`, `erp-frontend`, `erp-ops` (can lag; code wins).
 
 ## Commands
 
-```sh
-# Backend — the suite needs no database
-cd backend && . venv/bin/activate          # shell is sh: use ".", never "source"
-pytest -q                                  # 285 passed, ~35s
-coverage run -m pytest -q && coverage report   # 58.89% — the floor (58) lives ONLY in pyproject.toml
-ruff check . && black --check .            # clean, 67 files (CI enforces both)
-alembic upgrade head --sql                 # offline chain check 001→008, no DB needed
-uvicorn app.main:app --reload              # needs postgres + redis reachable
-pytest app/tests/unit/test_auth.py -q      # single file
-pytest app/tests -k permission -q          # single area
+Backend (cd `backend/`; activate the venv with `. venv/bin/activate`, not `source`):
+- `pytest -q`
+- `pytest app/tests/unit/test_auth.py -q` — single file
+- `pytest app/tests -k permission -q` — single area
+- `coverage run -m pytest -q && coverage report` — coverage floor 58 (backend/pyproject.toml `fail_under = 58`)
+- `ruff check . && black --check .` — ruff/black enforced; mypy is advisory (not in requirements-dev.txt)
+- `alembic upgrade head --sql` — offline chain check (001→009), no DB
+- `alembic revision --autogenerate -m "..."` — env.py imports app.models
+- `uvicorn app.main:app --reload` — from backend/ (main.py creates ./static relative to CWD)
 
-# Frontend
-cd backend/frontend-react
-npm run dev        # http://localhost:3000, proxies /api → localhost:8000 (ws enabled)
-npm test           # vitest run → 105 passed (7 files), ~25s, no backend needed
-npm run lint       # eslint src → must stay 0 errors (127 warnings are tolerated)
-npm run build      # vite build + PWA service worker
-npx vitest run src/api/axios.test.js       # single frontend test
+Frontend (cd `backend/frontend-react`): `npm run dev`, `npm test`, `npm run lint` (0 errors; warnings tolerated), `npm run build`.
 
-# Repo-wide
-make test          # backend pytest + frontend vitest
-make lint          # ruff+black (enforced) + mypy (advisory `|| true`) + eslint
-make guard         # scripts/repo-guard.sh — run before pushes and after long background jobs
-```
+Repo: `make test`, `make lint`, `make guard`.
 
-Numbers above are the verified baseline (re-verified 2026-10-14). If a count or state differs, investigate rather than assume.
+## Test/lint quirks
 
-## Runtime gotchas that cost time
+- Plain `pytest` does NOT collect coverage (no `--cov` in addopts); always `coverage run -m pytest`.
+- Frontend: pages/contexts must not import `axios` directly or define a per-page `API_URL` (single-client rule; `src/api/single-client.test.js` fails otherwise); shared client is `src/api/axios`, with `fetch` streaming allowed in `AIChat.jsx`.
+- Frontend vitest config: jsdom, `fileParallelism: false`, include `src/**/*.{test,spec}.{js,jsx,ts,tsx}`.
+- CI Tests job starts a postgres:15 service (for the alembic `upgrade head` step) and runs pytest with `--cov` flags; Redis is deliberately absent (token_store fails open).
+- `ENVIRONMENT` is `Literal["dev","test","prod"]` — `production`/`development` raise at import; prod fail-closed (SECRET_KEY ≥32 chars; example DB credentials refused).
 
-- **Docker cannot run on this host.** `/usr/bin/docker` exists but the daemon is unusable (proot/Termux-class aarch64; uid 0 → `newuidmap` fails for rootlesskit and podman). Local DB path = native PostgreSQL/Redis binaries only. Container behaviour is verified by CI, not locally.
-- **Two `.env` files must agree.** The backend loads `backend/.env` (relative to CWD); `docker-compose.yml` interpolates `${VAR}` from the **repo-root** `.env`. Keep `SECRET_KEY` identical in both or tokens signed by one are invalid under the other.
-- **`ENVIRONMENT` is `Literal["dev","test","prod"]`** — `production`/`development` raise at import. In `prod`, Settings refuses the placeholder `SECRET_KEY`, any key under 32 chars, and the example DB credentials (fail-closed).
-- **`backend/static/` is created at import time** by `main.py` before the `StaticFiles` mount. Fresh checkouts lack it — don't remove the `os.makedirs`.
-- **The backend container runs `alembic upgrade head` + `python -m app.scripts.seed_defaults` on boot** (`backend/entrypoint.sh`), so schema/seed drift surfaces as a container boot failure, not a test failure.
-- **No local DB by default**: the app boots, but DB-backed routes fail until PostgreSQL/Redis are reachable. Tests are unaffected (SQLite in-memory / mocks; `token_store` fails open when Redis is down).
-- **npm/npx 10.9.2 are on PATH at `~/.local/bin`** (node at `/usr/bin/node`). `~/.local/bin/npm` is a *shell wrapper* — never invoke it as `node ~/.local/bin/npm`. The Makefile's `NPM` var already falls back to `node /tmp/opencode/npm10/package/bin/npm-cli.js`, which is volatile and may need re-bootstrapping.
-- The Postgres MCP server (`scripts/mcp-postgres.sh`) exits 1 unless `POSTGRES_MCP_URL` is exported.
+## Gotchas
 
-## Testing
-
-- `backend/pytest.ini` is the active config (`pythonpath = .`, `testpaths = app/tests`, `asyncio_mode = auto`). `[tool.pytest.ini_options]` in `pyproject.toml` is **ignored** — edit `pytest.ini`.
-- Plain `pytest` does **not** collect coverage (no `--cov` in `addopts`), and a stale `backend/.coverage` under-reports. Always `coverage run -m pytest`.
-- CI's Tests job starts `postgres:15` purely for `alembic upgrade head`; Redis is deliberately absent. Markers: `unit`, `integration` (needs DB), `slow`.
-- Frontend: mock the API through `src/api/axios`, never `fetch`/`axios` directly — `src/api/single-client.test.js` fails the suite otherwise.
-
-## CI & deploy contract
-
-ci.yml: Gitleaks → quality (Ruff + Black enforced, MyPy advisory) → tests → frontend build / image build → Trivy → gated deploy jobs.
-
-- Active Compose CI config publishes independent outputs: can_push requires the DOCKER_USER repository variable plus both DOCKER_PAT_* secrets; can_deploy_staging and can_deploy_production additionally require their own SSH key, pinned known_hosts, host and user. Missing values cause a fail-closed skip.
-- `.github/workflows/ghcr-publish.yml` is a separate artifact workflow: it publishes backend/frontend multi-arch images to GHCR only after successful `CI` push runs on `main` or `v*` tags, then keylessly signs immutable digests with Cosign. It uses `GITHUB_TOKEN` + OIDC and does not deploy or replace Docker Hub Compose images.
-- Neither a push to main nor a v* tag deploys automatically. Staging requires a manual CI dispatch on main with deploy_staging=true; production requires a manual CI dispatch on a v* tag with deploy_production=true. The staging and production GitHub Environments constrain refs.
-- Docker Compose requires an explicit DOCKER_USER; no personal-account fallback is permitted. The Kubernetes Kustomize tree is a separate, currently non-CI-integrated deployment scaffold using different GHCR image names.
-- Trivy consumes the first image-ref line from metadata-action; its SARIF findings are advisory unless the workflow policy changes.
-- Deploys use scripts/deploy-blue-green.sh <env> <version> [--rollback] (sources scripts/lib.sh); root deploy.sh is legacy. Keep staging and production on separate hosts, with separate non-root deploy users and distinct SSH keys.
-- Pushing needs retry loops here (intermittent GnuTLS failures to github.com); gh api usually still works. Commits: Conventional Commits.
+- Two `.env` files: the backend reads `./.env` relative to CWD (i.e. `backend/.env`); the root compose interpolates the root `.env`. Keep `SECRET_KEY` identical in both.
+- `main.py` does `os.makedirs("static")` relative to CWD; run uvicorn from `backend/`.
+- Backend container entrypoint (`backend/entrypoint.sh`) waits for Postgres+Redis, runs `alembic upgrade head`, then `python -m app.scripts.seed_defaults` before `exec`ing the command.
+- token_store fails open if Redis is unavailable.
+- On this host: no Docker daemon (proot/Termux aarch64) and no backend venv; do not run tests/linters/builds/dev servers/containers locally — verify via GitHub Actions (`gh run`; job logs via `gh api repos/nyeinpyaesone-ui/ERP/actions/jobs/<id>/logs`). Never claim a check passed without a `gh run` result.
 
 ## Conventions
 
-- Add a route by appending to `ROUTER_MOUNTS` in `main.py` (the factory and the module-level `app` share the table by construction). Guard it with `require_permission` referencing a **catalogue entry**, or `app/tests/test_permission_consistency.py` fails.
-- New permissions: edit `permissions_catalogue.py` only. `has_permission`/`get_user_permissions` must not move back into `auth.py` (that was a circular-import fix).
-- Datetimes are tz-aware UTC everywhere — never reintroduce naive `utcnow`.
-- Frontend env contract: **only `VITE_API_URL`** is read (default `/api/v1`, same-origin through the nginx/Vite proxy). Do not add `VITE_*` vars without wiring them.
-- Frontend is JSX-only: eslint flat config (`eslint.config.js`) + `npm run lint`. There is no tsconfig and no tsc step — don't add one.
-- Never hardcode file/test/commit counts in README or STATUS_CHECKLIST — use `git ls-files | wc -l`.
+- Route: append to `ROUTER_MOUNTS` in `main.py`; guard with `require_permission` referencing a catalogue entry, or `test_permission_consistency.py` fails.
+- New permissions: edit `permissions_catalogue.py` only. `has_permission`/`get_user_permissions` live ONLY in `app/services/permissions.py`.
+- Datetimes are tz-aware UTC; never reintroduce naive `utcnow`.
+- Frontend env contract: only `VITE_API_URL` is read (default `/api/v1`).
+- Never hardcode file/test/commit counts in README/STATUS_CHECKLIST; use `git ls-files | wc -l`.
+- Push = ask-gate; rm -rf = ask-gate. Conventional Commits.
 
-## Where the deep detail lives
+## CI & deploy
 
-- `.opencode/skills/erp-backend`, `erp-frontend`, `erp-ops` — per-area micro-details (router table, single-API-client rule, CI job graph, first-deploy checklist). Load with `@erp-backend` etc. before editing those areas, and keep them in sync when the micro-details change.
-- `AGENTS PROFILE/README.md` — the agent profile (MEMORY, SOUL, SUB-AGENTS, TOOLS, HEARTBEATS, SKILLS, IMPROVEMENTS). Only `MEMORY.md` is auto-loaded; read the rest on demand.
-- `README.md`, `docs/` (ONBOARDING, API_SUMMARY, BLUE_GREEN_DEPLOYMENT, TROUBLESHOOTING), and `.env.example` — generated from `backend/app/config.py`, so every key there must be a real `Settings` field or an explicit compose interpolation.
+- Workflows: ci.yml, codeql.yml, ghcr-publish.yml, monitoring.yml, opencode.yml, pr-map-reduce-orchestrator.yml, release.yml.
+- ci.yml flow: Gitleaks → Deploy Configuration → Code Quality (ruff+black enforced, mypy advisory) → Tests → Frontend Build → Browser QA → Build Backend/Frontend Image → Security Scan (Trivy) → Publish Images / Deploy to Staging / Deploy to Production / Roll Back Production.
+- push to main or v* tag triggers CI; PR targets main; workflow_dispatch is the manual path. **No push deploys automatically**: staging requires manual dispatch on `main` with `deploy_staging=true`; production/rollback require manual dispatch on a `v*` tag with `deploy_production=true` or `rollback_production`, plus `can_deploy_*` secrets and a successful `publish-images` job.
+- ghcr-publish.yml publishes multi-arch images to GHCR after a successful CI push on main/v*; keyless Cosign signing.
+- Deploy path: `scripts/deploy-blue-green.sh <env> <version> [--rollback]`; staging/production on separate hosts.
+- Every workflow `uses:` is pinned to a 40-char SHA with a version comment; Trivy is the only container scanner (Snyk removed).
+
+## Where detail lives
+
+- `README.md`, `docs/` (ONBOARDING, API_SUMMARY, BLUE_GREEN_DEPLOYMENT, TROUBLESHOOTING, DATABASE_MIGRATIONS, TESTING, GITHUB_SECRETS, DEV_WORKSPACE).
+- `.devcontainer/` + `.github/workflows/dev-workspace.yml` — reusable pre-installed dev workspace (Codespaces/local/GHCR), cache control, and remote-code PR dispatch; see `docs/DEV_WORKSPACE.md`.
+- `infra/arc/` — optional ARC self-hosted runner scale-set package (rootless DinD values, controller scope, workflow routing, install/validate scripts, pre-installed runner image); see `infra/arc/README.md`.
+- `AGENTS PROFILE/` (state) and `.opencode/skills/`.

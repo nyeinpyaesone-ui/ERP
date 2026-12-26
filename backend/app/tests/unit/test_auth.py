@@ -161,6 +161,32 @@ def _decode_for_test(token: str):
     return auth_core.decode_token(token, expected_type=None)
 
 
+def test_real_password_hash_round_trip() -> None:
+    from app import auth as auth_core
+
+    hashed = auth_core.get_password_hash("real-bcrypt-password")
+    assert hashed != "real-bcrypt-password"
+    assert auth_core.verify_password("real-bcrypt-password", hashed) is True
+    assert auth_core.verify_password("wrong-password", hashed) is False
+    assert auth_core.verify_password("anything", "not-a-bcrypt-hash") is False
+
+
+def test_password_byte_limit_is_enforced() -> None:
+    from app import auth as auth_core
+
+    user_data = {
+        "email": "long@example.com",
+        "full_name": "Long Password",
+    }
+    auth.UserCreate(**user_data, password="a" * 72)
+    with pytest.raises(ValueError, match="72 bytes"):
+        auth.UserCreate(**user_data, password="a" * 73)
+    with pytest.raises(ValueError, match="72 bytes"):
+        auth.UserCreate(**user_data, password="é" * 37)
+    with pytest.raises(ValueError, match="72 bytes"):
+        auth_core.get_password_hash("é" * 37)
+
+
 def test_refresh_rotates_pair_and_revokes_old_jti(
     db: Mock, audit: Mock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -171,6 +197,7 @@ def test_refresh_rotates_pair_and_revokes_old_jti(
     db.query.return_value.first.return_value = user
     spent_refresh = auth_core.create_refresh_token(9)
     old_jti = _decode_for_test(spent_refresh)["jti"]
+    monkeypatch.setattr(auth_core.token_store, "is_revoked", lambda jti: False)
 
     revoked: list[tuple[str, int]] = []
     monkeypatch.setattr(
@@ -249,3 +276,91 @@ def test_logout_revokes_access_jti(
     )
     auth_core.decode_token(access)
     assert queried == [access_jti]
+
+
+def test_login_includes_tenant_claim_only_when_assigned(
+    db: Mock, audit: Mock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    user = User(
+        id=9,
+        role="user",
+        tenant_id=5,
+        is_active=True,
+        hashed_password="hash",
+    )
+    db.query.return_value.first.return_value = user
+    monkeypatch.setattr(auth, "verify_password", Mock(return_value=True))
+    token = Mock(return_value="access")
+    monkeypatch.setattr(auth, "create_access_token", token)
+    monkeypatch.setattr(auth, "create_refresh_token", Mock(return_value="refresh"))
+
+    auth.login(SimpleNamespace(username="user@example.com", password="pw"), db)
+    assert token.call_args.args[0] == {
+        "sub": "9",
+        "role": "user",
+        "tenant_id": 5,
+    }
+
+
+def test_refresh_fails_closed_when_revocation_store_unavailable(
+    db: Mock, audit: Mock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app import auth as auth_core
+    from app.schemas.auth import TokenRefreshRequest
+
+    user = User(id=9, role="user", is_active=True, hashed_password="hash")
+    db.query.return_value.first.return_value = user
+    monkeypatch.setattr(auth_core.token_store, "is_revoked", lambda jti: False)
+    monkeypatch.setattr(auth_core.token_store, "revoke", lambda jti, ttl: False)
+    refresh = auth_core.create_refresh_token(9)
+
+    with pytest.raises(HTTPException) as error:
+        auth.refresh_tokens(TokenRefreshRequest(refresh_token=refresh), db)
+    assert error.value.status_code == 503
+
+
+def test_logout_fails_closed_when_revocation_store_unavailable(
+    db: Mock, audit: Mock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app import auth as auth_core
+
+    user = User(id=9, role="user", is_active=True, hashed_password="hash")
+    access = auth_core.create_access_token({"sub": "9", "role": "user"})
+    monkeypatch.setattr(auth_core.token_store, "is_revoked", lambda jti: False)
+    monkeypatch.setattr(auth_core.token_store, "revoke", lambda jti, ttl: False)
+
+    with pytest.raises(HTTPException) as error:
+        auth.logout(access, user, db)
+    assert error.value.status_code == 503
+    db.commit.assert_not_called()
+
+
+def test_refresh_includes_tenant_claim(
+    db: Mock, audit: Mock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app import auth as auth_core
+    from app.schemas.auth import TokenRefreshRequest
+
+    user = User(id=9, role="user", tenant_id=5, is_active=True, hashed_password="hash")
+    db.query.return_value.first.return_value = user
+    monkeypatch.setattr(auth_core.token_store, "is_revoked", lambda jti: False)
+    monkeypatch.setattr(auth_core.token_store, "revoke", lambda jti, ttl: True)
+    refresh = auth_core.create_refresh_token(9)
+
+    result = auth.refresh_tokens(TokenRefreshRequest(refresh_token=refresh), db)
+    claims = _decode_for_test(result["access_token"])
+    assert claims["tenant_id"] == 5
+
+
+def test_logout_rejects_already_revoked_access_token(
+    db: Mock, audit: Mock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app import auth as auth_core
+
+    user = User(id=9, role="user", is_active=True, hashed_password="hash")
+    access = auth_core.create_access_token({"sub": "9", "role": "user"})
+    monkeypatch.setattr(auth_core.token_store, "is_revoked", lambda jti: True)
+
+    with pytest.raises(HTTPException) as error:
+        auth.logout(access, user, db)
+    assert error.value.status_code == 401

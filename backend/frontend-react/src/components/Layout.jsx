@@ -128,7 +128,7 @@ export default function Layout({ children }) {
               <div className="relative">
                 <button
                   type="button"
-                  aria-label={`Open user menu for ${user?.name || 'User'}`}
+                  aria-label={`Open user menu for ${user?.full_name || user?.name || 'User'}`}
                   aria-expanded={userMenuOpen}
                   aria-controls="user-menu"
                   onClick={() => setUserMenuOpen(!userMenuOpen)}
@@ -136,11 +136,11 @@ export default function Layout({ children }) {
                 >
                   <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center" aria-hidden="true">
                     <span className="text-sm font-medium text-blue-700">
-                      {user?.name?.[0] || 'U'}
+                      {(user?.full_name || user?.name)?.[0] || 'U'}
                     </span>
                   </div>
                   <span className="hidden sm:block text-sm font-medium text-gray-700">
-                    {user?.name || 'User'}
+                    {user?.full_name || user?.name || 'User'}
                   </span>
                   <ChevronDown className="w-4 h-4 text-gray-500" aria-hidden="true" />
                 </button>
@@ -160,7 +160,7 @@ export default function Layout({ children }) {
                       className="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg border border-gray-200 py-1 z-50"
                     >
                       <div className="px-4 py-2 border-b border-gray-200">
-                        <p className="text-sm font-medium text-gray-900">{user?.name || 'User'}</p>
+                        <p className="text-sm font-medium text-gray-900">{user?.full_name || user?.name || 'User'}</p>
                         <p className="text-xs text-gray-500">{user?.email || 'user@example.com'}</p>
                       </div>
                       <button

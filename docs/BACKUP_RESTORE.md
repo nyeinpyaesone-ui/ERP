@@ -8,7 +8,7 @@ This guide covers backup procedures, scheduling, and disaster recovery for ERP S
 
 | Component | Method | Frequency | Retention |
 |-----------|--------|-----------|-----------|
-| PostgreSQL | `pg_dump` (custom format) | Daily (2 AM) | 30 days |
+| PostgreSQL | `pg_dump` plain SQL (`database.sql`) | Daily (2 AM) | 30 days |
 | Redis | RDB snapshot + AOF | Daily | 7 days |
 | Application Config | File copy (`.env.production`) | On change | Indefinite |
 | User Uploads | Volume snapshot / rsync | Daily | 30 days |
@@ -34,12 +34,18 @@ The `scripts/backup.sh` script handles all backup operations.
 
 ### What It Backs Up
 ```
-backup_<env>_<timestamp>/
-├── source_code.tar.gz        # Full repo (excludes .git, node_modules, venv)
-├── database.sql              # PostgreSQL dump (if DB running)
-├── env.production            # Production environment config
-└── manifest.txt              # Metadata: date, git commit, version
+erp_backup_<env>_<timestamp>/
+├── source_code.tar.gz        # Source only: excludes .git, .env*, ssl/, backups, logs, node_modules, venv
+├── database.sql              # Non-empty PostgreSQL SQL dump (backup fails non-zero if unavailable)
+├── env.template              # Environment template with secret values redacted
+└── manifest.txt              # Metadata: date, git commit, version (no secrets)
 ```
+
+The backup directory is created with mode `700` and files with mode `600`. The
+script uses the same Compose invocation (`--env-file ... -f ...`, default project
+`erp-solution`) as `scripts/deploy-blue-green.sh`, resolves `.env.<environment>`
+from the environment argument, and fails non-zero when PostgreSQL is not running
+or `pg_dump` produces an empty dump.
 
 ### Example Output
 ```
@@ -48,12 +54,12 @@ backup_<env>_<timestamp>/
 ==========================================
   Destination: /opt/erp-solution/backups/erp_backup_production_20240115_020000
 ==========================================
-[1/4] Backing up source code...
-  ✓ Source code backed up
-[2/4] Backing up database...
+[1/4] Backing up database...
   ✓ Database backed up
-[3/4] Backing up environment files...
-  ✓ Environment files backed up
+[2/4] Backing up source code...
+  ✓ Source code backed up (secrets and TLS keys excluded)
+[3/4] Backing up environment template (without secrets)...
+  ✓ Environment template backed up (secrets redacted)
 [4/4] Creating backup manifest...
   ✓ Manifest created
 ==========================================
@@ -72,7 +78,9 @@ backup_<env>_<timestamp>/
 sudo crontab -e
 
 # Add:
-0 2 * * * /opt/erp-solution/ERP/scripts/backup.sh /opt/erp-solution/backups production >> /opt/erp-solution/logs/backup-$(date +\%Y\%m\%d).log 2>&1
+0 2 * * * /opt/erp-solution/scripts/backup.sh /opt/erp-solution/backups production >> /opt/erp-solution/logs/backup.log 2>&1
+# Weekly restore drill into a disposable database (does not touch live data)
+30 3 * * 0 /opt/erp-solution/scripts/restore.sh --latest production --database erp_restore_drill >> /opt/erp-solution/logs/restore-drill.log 2>&1
 ```
 
 ### Systemd Timer (More Robust)
@@ -85,8 +93,8 @@ After=docker.service
 
 [Service]
 Type=oneshot
-WorkingDirectory=/opt/erp-solution/ERP
-ExecStart=/opt/erp-solution/ERP/scripts/backup.sh /opt/erp-solution/backups production
+WorkingDirectory=/opt/erp-solution
+ExecStart=/opt/erp-solution/scripts/backup.sh /opt/erp-solution/backups production
 StandardOutput=journal
 StandardError=journal
 EOF
@@ -119,19 +127,26 @@ systemctl list-timers --all | grep erp-backup
 
 ### Database Only
 ```bash
-# Using docker compose (production-blue project)
-docker compose -p production-blue -f docker-compose.prod.yml exec -T postgres \
+# Run from the install directory so Compose uses the same default project
+# (erp-solution) as scripts/deploy-blue-green.sh and scripts/backup.sh.
+cd /opt/erp-solution
+docker compose --env-file .env.production -f docker-compose.prod.yml exec -T postgres \
   pg_dump -U erp -Fc erp_solution > backup_$(date +%Y%m%d_%H%M%S).dump
 
-# Or using backup script's internal method
-docker compose -p production-blue -f docker-compose.prod.yml exec -T postgres \
+# Or using backup script's internal plain-SQL method
+docker compose --env-file .env.production -f docker-compose.prod.yml exec -T postgres \
   pg_dump -U erp erp_solution > backup_$(date +%Y%m%d).sql
 ```
 
-### Compressed Custom Format (Recommended)
+### Compressed Custom Format (Optional, Not Automated)
+`scripts/backup.sh` writes a plain SQL dump (`database.sql`) so `restore.sh` can
+validate and replay it without extra tooling. A custom-format dump can still be
+taken manually for faster/selective restores, but it is not part of the
+automated backup directory layout or `restore.sh` flow:
+
 ```bash
-# Custom format allows parallel restore and selective table restore
-docker compose -p production-blue -f docker-compose.prod.yml exec -T postgres \
+cd /opt/erp-solution
+docker compose --env-file .env.production -f docker-compose.prod.yml exec -T postgres \
   pg_dump -U erp -Fc -Z9 erp_solution > erp_backup_$(date +%Y%m%d).dump
 ```
 
@@ -150,55 +165,76 @@ docker cp erp-redis:/data/dump.rdb ./redis_backup_$(date +%Y%m%d).rdb
 cp /opt/erp-solution/.env.production /opt/erp-solution/backups/env.production.$(date +%Y%m%d)
 
 # Backup nginx configs
-tar -czf nginx_configs_$(date +%Y%m%d).tar.gz /opt/erp-solution/ERP/nginx/
+tar -czf nginx_configs_$(date +%Y%m%d).tar.gz /opt/erp-solution/nginx/
 ```
 
 ---
 
 ## Restore Procedures
 
+### Preferred: `scripts/restore.sh`
+```bash
+# Full restore of a specific backup (stops app, recreates DB, restores, migrates)
+cd /opt/erp-solution
+./scripts/restore.sh /opt/erp-solution/backups/erp_backup_production_YYYYMMDD_HHMMSS production
+
+# Restore the newest backup
+./scripts/restore.sh --latest production
+
+# Restore drill into an isolated database (production data stays online)
+./scripts/restore.sh --latest production --database erp_restore_drill
+
+# Validate a backup without touching Docker/Postgres
+./scripts/restore.sh /opt/erp-solution/backups/erp_backup_production_YYYYMMDD_HHMMSS production --check
+```
+`restore.sh` uses the same `--env-file ... -f ...` Compose invocation (default
+project `erp-solution`) as backup and deploy, rejects missing/empty dumps,
+rejects source archives containing `.env*`/`ssl/` keys, and verifies that a
+restore drill database is populated. The installer schedules daily backups and
+weekly restore drills via `/etc/cron.d/erp-backup`.
+
 ### 1. Restore Database (Full Restore)
 
 #### From SQL Dump
 ```bash
 # 1. Stop application (keep DB running)
-docker compose -p production-blue -f docker-compose.prod.yml stop backend frontend
+docker compose --env-file /opt/erp-solution/.env.production -f /opt/erp-solution/docker-compose.prod.yml stop backend frontend
 
 # 2. Drop and recreate database
-docker compose -p production-blue -f docker-compose.prod.yml exec -T postgres \
+docker compose --env-file /opt/erp-solution/.env.production -f /opt/erp-solution/docker-compose.prod.yml exec -T postgres \
   psql -U erp -c "DROP DATABASE IF EXISTS erp_solution; CREATE DATABASE erp_solution;"
 
 # 3. Restore
-cat backup_20240115.sql | docker compose -p production-blue -f docker-compose.prod.yml exec -T postgres \
+cat backup_20240115.sql | docker compose --env-file /opt/erp-solution/.env.production -f /opt/erp-solution/docker-compose.prod.yml exec -T postgres \
   psql -U erp erp_solution
 
 # 4. Run migrations (in case schema differs)
-docker compose -p production-blue -f docker-compose.prod.yml run --rm backend alembic upgrade head
+docker compose --env-file /opt/erp-solution/.env.production -f /opt/erp-solution/docker-compose.prod.yml run --rm backend alembic upgrade head
 
 # 5. Restart application
-docker compose -p production-blue -f docker-compose.prod.yml start backend frontend
+docker compose --env-file /opt/erp-solution/.env.production -f /opt/erp-solution/docker-compose.prod.yml start backend frontend
 ```
 
 #### From Custom Format Dump (Faster, Parallel)
 ```bash
 # 1. Stop application
-docker compose -p production-blue -f docker-compose.prod.yml stop backend frontend
+docker compose --env-file /opt/erp-solution/.env.production -f /opt/erp-solution/docker-compose.prod.yml stop backend frontend
 
 # 2. Restore with pg_restore (4 parallel jobs)
-docker compose -p production-blue -f docker-compose.prod.yml exec -T postgres \
+docker compose --env-file /opt/erp-solution/.env.production -f /opt/erp-solution/docker-compose.prod.yml exec -T postgres \
   pg_restore -U erp -d erp_solution -j4 -c < erp_backup_20240115.dump
 
 # 3. Run migrations
-docker compose -p production-blue -f docker-compose.prod.yml run --rm backend alembic upgrade head
+docker compose --env-file /opt/erp-solution/.env.production -f /opt/erp-solution/docker-compose.prod.yml run --rm backend alembic upgrade head
 
 # 4. Restart
-docker compose -p production-blue -f docker-compose.prod.yml start backend frontend
+docker compose --env-file /opt/erp-solution/.env.production -f /opt/erp-solution/docker-compose.prod.yml start backend frontend
 ```
 
 ### 2. Restore Single Table
 ```bash
 # Restore only 'users' table
-docker compose -p production-blue -f docker-compose.prod.yml exec -T postgres \
+docker compose --env-file /opt/erp-solution/.env.production -f /opt/erp-solution/docker-compose.prod.yml exec -T postgres \
   pg_restore -U erp -d erp_solution -t users < erp_backup_20240115.dump
 ```
 
@@ -208,7 +244,7 @@ docker compose -p production-blue -f docker-compose.prod.yml exec -T postgres \
 
 ```bash
 # 1. Stop application
-docker compose -p production-blue -f docker-compose.prod.yml stop backend frontend
+docker compose --env-file /opt/erp-solution/.env.production -f /opt/erp-solution/docker-compose.prod.yml stop backend frontend
 
 # 2. Restore base backup
 pg_basebackup -D /var/lib/postgresql/data -Ft -z -P
@@ -224,10 +260,10 @@ recovery_target_action = 'promote'
 EOF
 
 # 4. Start PostgreSQL (will replay WAL to target time)
-docker compose -p production-blue -f docker-compose.prod.yml up -d postgres
+docker compose --env-file /opt/erp-solution/.env.production -f /opt/erp-solution/docker-compose.prod.yml up -d postgres
 
 # 5. Wait for promotion, then restart app
-docker compose -p production-blue -f docker-compose.prod.yml up -d backend frontend
+docker compose --env-file /opt/erp-solution/.env.production -f /opt/erp-solution/docker-compose.prod.yml up -d backend frontend
 ```
 
 ---
@@ -308,9 +344,9 @@ aws configure
 # Default region: us-east-1
 # Default output: json
 
-# Upload daily
-aws s3 cp /opt/erp-solution/backups/erp_backup_production_$(date +%Y%m%d)_*.tar.gz \
-  s3://your-bucket/erp-backups/production/ --storage-class STANDARD_IA
+# Upload daily (backups are directories, synced after the backup run completes)
+aws s3 sync /opt/erp-solution/backups/ s3://your-bucket/erp-backups/production/ \
+  --storage-class STANDARD_IA --exclude '.erp_backup_*' 
 
 # Lifecycle policy: Move to Glacier after 30 days, delete after 365 days
 ```
@@ -344,7 +380,7 @@ mc mirror /opt/erp-solution/backups/ myminio/erp-backups/production/
 
 ## Backup Checklist
 
-- [ ] Daily automated backup configured (cron or systemd timer)
+- [ ] Daily automated backup configured (`install.sh` installs `/etc/cron.d/erp-backup`)
 - [ ] Backups stored offsite (S3, MinIO, remote server)
 - [ ] Monthly test restore performed and documented
 - [ ] WAL archiving enabled for PITR capability
