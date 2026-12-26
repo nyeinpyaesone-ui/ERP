@@ -92,5 +92,7 @@ bounded storage, resources), `controller-values.yaml`, optional
   (`gh run watch`, `gh run view --log-failed`).
 - Dependabot's `devcontainers` ecosystem tracks base image and feature updates;
   `github-actions` ecosystem tracks pinned workflow SHAs.
-- `OPENCODE_API_KEY` is only needed for `remote-code` (already used by `opencode.yml`);
-  the other three actions use `GITHUB_TOKEN` only.
+- `OPENCODE_API_KEY` and `REMOTE_CODE_DEPLOY_KEY` are only needed for `remote-code`;
+  the other three actions use `GITHUB_TOKEN` only. The deploy key is a repo-scoped
+  read/write SSH key that bypasses the ref-creation ruleset to push the task branch;
+  PR creation still uses `GITHUB_TOKEN`.
