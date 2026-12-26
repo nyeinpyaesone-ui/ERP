@@ -46,7 +46,7 @@ with write access to the repository). Every `uses:` is pinned to a 40-char SHA.
 | `build-image` | Builds `.devcontainer/Dockerfile` with `type=gha,scope=erp-dev-workspace` buildx cache, smoke-tests the toolchain, and optionally publishes multi-arch `ghcr.io/<owner>/erp-dev-workspace:sha-<short>` (+ `:latest`) | `publish_image` (default `false` = local load + smoke test) |
 | `cache-report` | Lists Actions runner caches and total bytes in `$GITHUB_STEP_SUMMARY` | `cache_prefix` (empty = all) |
 | `cache-purge` | Deletes only caches whose key starts with `cache_prefix`; refuses an empty prefix | `cache_prefix` (required), `dry_run` (default `true`) |
-| `remote-code` | On a GitHub-hosted runner with cached Python 3.11 / Node 24 deps, runs `opencode run --auto` with `task_prompt`, commits changes to `workspace/remote-<run_id>-<attempt>` and opens a PR | `task_prompt` (required), `base_ref`, `model`; requires `OPENCODE_API_KEY` secret |
+| `remote-code` | On a GitHub-hosted runner with cached Python 3.11 / Node 24 deps, runs `opencode run --auto` with `task_prompt`, commits changes to `workspace/remote-<run_id>-<attempt>` and opens a PR | `task_prompt` (required), `base_ref`, `model`; requires `OPENCODE_API_KEY` and `REMOTE_CODE_DEPLOY_KEY` secrets |
 
 Remote code **never pushes to `main` or `v*`** — it always opens a PR so CI gates
 (Gitleaks, Ruff/Black, pytest, vitest, image builds, Trivy) run before merge.
@@ -83,8 +83,12 @@ bounded storage, resources), `controller-values.yaml`, optional
 
 - Verified on `main` (`23591c17`, PR #215 merged): CI push run `51969113397` success;
   `dev-workspace.yml` dispatch `51969288307` (`cache-report`) success;
-  dispatch `51969436823` (`build-image`, 4m44s) success. `remote-code` still requires
-  a live owner task prompt to verify PR creation.
+  dispatch `51969436823` (`build-image`, 4m44s) success;
+  dispatch `51970333787` (`cache-purge` dry-run) success.
+- `remote-code` verified end-to-end on `main` (`3e088e1b`, PR #232 merged): dispatch
+  `51980629386` success (1m14s) opened PR #233 with exactly the requested 2-line doc
+  change on `workspace/remote-51980629386-1`; `main` was never pushed to directly.
+  PR #233 CodeQL analyses passed and main push CI `51980941904` at `138b6fea` succeeded.
 - `infra/arc/scripts/validate.sh` passed offline; `helm template`, cluster install and
   live ARC CI remain unverified (no K8s/helm/kubectl on this host).
 - This host has no Docker daemon and no backend venv; **do not run local tests, builds, or
