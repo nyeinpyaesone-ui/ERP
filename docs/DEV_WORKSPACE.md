@@ -70,6 +70,15 @@ gh workflow run dev-workspace.yml --ref main -f action=remote-code \
   -f task_prompt="Add a unit test for the /api/v1/health endpoint"
 ```
 
+## Optional self-hosted ARC runners
+
+To run the same pre-installed toolchain on Kubernetes-hosted Actions runners instead of
+GitHub-hosted `ubuntu-latest`, use the systematically organized package in
+[`infra/arc/README.md`](../infra/arc/README.md): `values-erp.yaml` (rootless DinD,
+bounded storage, resources), `controller-values.yaml`, optional
+`runner-image/Dockerfile`, `scripts/install.sh`, `scripts/validate.sh`, and
+`WORKFLOW_CHANGES.md` (fork-PR-safe `runs-on` routing via `vars.ERP_ARC_RUNNER`).
+
 ## Verification & constraints
 
 - This host has no Docker daemon and no backend venv; **do not run local tests, builds, or

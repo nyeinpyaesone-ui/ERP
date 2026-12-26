@@ -1,0 +1,223 @@
+# ARC gha-runner-scale-set v0.15.1 — ERP SOLUTION (nyeinpyaesone-ui/ERP)
+#
+# Recommended values for ephemeral rootless-DinD runners sized from the actual
+# build requirements in .github/workflows/ci.yml and dev-workspace.yml:
+#   - tests / browser-qa: postgres:15 service container + pytest + Playwright Chromium
+#   - docker-* / ghcr-publish: multi-arch buildx (amd64 + arm64 via QEMU) + Trivy
+#   - dev-workspace cache-control: gh CLI + jq against the Actions cache API
+#
+# Install with infra/arc/scripts/install.sh; see AUDIT-supplied-values.md for the
+# line-by-line rationale versus the supplied values YAML.
+
+githubConfigUrl: "https://github.com/nyeinpyaesone-ui/ERP"
+
+# Variation C: name of a pre-created Kubernetes Secret in the release namespace
+# with key `github_token` (PAT) or `github_app_id` / `github_app_installation_id`
+# / `github_app_private_key` (GitHub App). Never inline credentials here.
+githubConfigSecret: "erp-arc-github"
+
+# Target = min(minRunners + assignedJobs, maxRunners). 0 idle runners keep cost
+# at zero; 5 concurrent jobs covers the CI fan-out without unbounded spend.
+maxRunners: 5
+minRunners: 0
+
+# Custom runner groups are an organization-level feature; this repo lives under
+# a user account, so keep the built-in group.
+runnerGroup: "default"
+
+# Workflows target `runs-on: erp-arc` (or `vars.ERP_ARC_RUNNER` with fallback).
+# ARC registers the scale set name as a System label automatically.
+runnerScaleSetName: "erp-arc"
+scaleSetLabels:
+  - erp-arc
+  - erp-dev-workspace
+
+# `containerMode` is intentionally omitted: customizing the PodSpec requires
+# leaving containerMode empty (chart values.yaml v0.15.1, lines 117-118).
+# Rootless DinD wiring below follows the chart's dind helper plus the
+# init-dind-rootless setup from ARC's rootless-DinD documentation.
+template:
+  spec:
+    terminationGracePeriodSeconds: 60
+
+    # Spread runners across nodes so concurrent multi-arch builds do not fight
+    # over one node's CPU, memory and emptyDir disk. Soft rule: no scheduling
+    # deadlock on single-node clusters.
+    affinity:
+      podAntiAffinity:
+        preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                # Chart selectorLabels (v0.15.1 _helpers.tpl): app.kubernetes.io/name
+                matchLabels:
+                  app.kubernetes.io/name: erp-arc
+              topologyKey: kubernetes.io/hostname
+
+    initContainers:
+      # Copy runner externals (node, container hooks) into the shared volume so
+      # dockerd can see them when creating workflow job/service containers.
+      - name: init-dind-externals
+        image: ghcr.io/actions/actions-runner:latest  # pin by digest before production
+        imagePullPolicy: IfNotPresent
+        command: ["cp", "-r", "/home/runner/externals/.", "/home/runner/tmpDir/"]
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 1001
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          seccompProfile:
+            type: RuntimeDefault
+          capabilities:
+            drop: ["ALL"]
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
+            ephemeral-storage: 1Gi
+        volumeMounts:
+          - name: dind-externals
+            mountPath: /home/runner/tmpDir
+
+      # Root may only be used to prepare /etc (passwd, group, subuid, subgid)
+      # and chown the home emptyDir before dropping to UID 1001 in dind.
+      - name: init-dind-rootless
+        image: docker:dind-rootless  # pin by digest before production
+        imagePullPolicy: IfNotPresent
+        command:
+          - sh
+          - -c
+          - |
+            set -x
+            cp -a /etc/. /dind-etc/
+            echo 'runner:x:1001:1001:runner:/home/runner:/bin/ash' >> /dind-etc/passwd
+            echo 'runner:x:1001:' >> /dind-etc/group
+            echo 'runner:100000:65536' >> /dind-etc/subgid
+            echo 'runner:100000:65536' >> /dind-etc/subuid
+            chmod 755 /dind-etc
+            chmod u=rwx,g=rx+s,o=rx /dind-home
+            chown 1001:1001 /dind-home
+        securityContext:
+          # Root is needed to copy /etc and chown /dind-home. Do NOT drop ALL
+          # capabilities here: CHOWN/FOWNER/DAC_OVERRIDE are required by cp -a
+          # and chown, so dropping ALL makes this init container fail.
+          runAsUser: 0
+          allowPrivilegeEscalation: false
+        resources:
+          requests:
+            cpu: 100m
+            memory: 64Mi
+          limits:
+            cpu: 500m
+            memory: 256Mi
+        volumeMounts:
+          - name: dind-etc
+            mountPath: /dind-etc
+          - name: dind-home
+            mountPath: /dind-home
+
+      # Native sidecar (Kubernetes >= 1.29): `restartPolicy: Always` + startupProbe
+      # let the runner start while dockerd is still coming up. On Kubernetes < 1.29
+      # remove restartPolicy/startupProbe and move this container to `containers`.
+      # privileged is still required for rootless user namespaces / userns-remap.
+      - name: dind
+        image: docker:dind-rootless  # pin by digest before production
+        imagePullPolicy: IfNotPresent
+        args:
+          - dockerd
+          - --host=unix:///run/user/1001/docker.sock
+        securityContext:
+          privileged: true
+          runAsUser: 1001
+          runAsGroup: 1001
+          allowPrivilegeEscalation: true  # required by rootless dockerd
+        restartPolicy: Always
+        startupProbe:
+          exec:
+            command: ["docker", "info"]
+          initialDelaySeconds: 0
+          failureThreshold: 24
+          periodSeconds: 5
+        resources:
+          requests:
+            cpu: 500m
+            memory: 1Gi
+            ephemeral-storage: 2Gi
+          limits:
+            cpu: "2"          # raise to "4" if QEMU multi-arch builds are slow
+            memory: 4Gi
+            ephemeral-storage: 20Gi
+        volumeMounts:
+          - name: work
+            mountPath: /home/runner/_work
+          - name: dind-sock
+            mountPath: /run/user/1001
+          - name: dind-externals
+            mountPath: /home/runner/externals
+          - name: dind-etc
+            mountPath: /etc
+          - name: dind-home
+            mountPath: /home/runner
+
+    containers:
+      - name: runner
+        # Use infra/arc/runner-image/Dockerfile to bake the ERP toolchain + gh
+        # CLI so workflows never need first-run installs; see WORKFLOW_CHANGES.md.
+        image: ghcr.io/nyeinpyaesone-ui/erp-arc-runner:latest  # pin by digest before production
+        imagePullPolicy: IfNotPresent
+        command: ["/home/runner/run.sh"]
+        env:
+          - name: DOCKER_HOST
+            value: unix:///run/user/1001/docker.sock
+          - name: RUNNER_WAIT_FOR_DOCKER_IN_SECONDS
+            value: "120"
+        securityContext:
+          # Supplied YAML had privileged: true here; the runner does not need it.
+          privileged: false
+          runAsNonRoot: true
+          runAsUser: 1001
+          runAsGroup: 123
+          allowPrivilegeEscalation: false
+          seccompProfile:
+            type: RuntimeDefault
+          capabilities:
+            drop: ["ALL"]
+        resources:
+          requests:
+            cpu: "1"
+            memory: 2Gi
+            ephemeral-storage: 5Gi
+          limits:
+            cpu: "4"
+            memory: 8Gi
+        volumeMounts:
+          - name: work
+            mountPath: /home/runner/_work
+          - name: dind-sock
+            mountPath: /run/user/1001
+
+    volumes:
+      # Bounded emptyDirs prevent a runaway buildx/Playwright layer from filling
+      # the node's /var/lib/kubelet/pods filesystem.
+      - name: work
+        emptyDir:
+          sizeLimit: 20Gi
+      # Rootless Docker's data root is $HOME/.local/share/docker on dind-home.
+      - name: dind-home
+        emptyDir:
+          sizeLimit: 20Gi
+      - name: dind-externals
+        emptyDir:
+          medium: Memory
+          sizeLimit: 512Mi
+      - name: dind-sock
+        emptyDir:
+          medium: Memory
+          sizeLimit: 16Mi
+      - name: dind-etc
+        emptyDir:
+          medium: Memory
+          sizeLimit: 32Mi

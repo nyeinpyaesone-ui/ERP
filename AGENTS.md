@@ -73,4 +73,5 @@ Repo: `make test`, `make lint`, `make guard`.
 
 - `README.md`, `docs/` (ONBOARDING, API_SUMMARY, BLUE_GREEN_DEPLOYMENT, TROUBLESHOOTING, DATABASE_MIGRATIONS, TESTING, GITHUB_SECRETS, DEV_WORKSPACE).
 - `.devcontainer/` + `.github/workflows/dev-workspace.yml` — reusable pre-installed dev workspace (Codespaces/local/GHCR), cache control, and remote-code PR dispatch; see `docs/DEV_WORKSPACE.md`.
+- `infra/arc/` — optional ARC self-hosted runner scale-set package (rootless DinD values, controller scope, workflow routing, install/validate scripts, pre-installed runner image); see `infra/arc/README.md`.
 - `AGENTS PROFILE/` (state) and `.opencode/skills/`.

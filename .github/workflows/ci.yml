@@ -45,7 +45,7 @@ permissions:
 jobs:
   secret-scan:
     name: Secret Scan (Gitleaks)
-    runs-on: ubuntu-latest
+    runs-on: ${{ ((github.event_name != 'pull_request' && github.event_name != 'pull_request_target') || github.event.pull_request.head.repo.full_name == github.repository) && (vars.ERP_ARC_RUNNER || 'ubuntu-latest') || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
       - name: Checkout
@@ -61,7 +61,7 @@ jobs:
 
   config:
     name: Deploy Configuration
-    runs-on: ubuntu-latest
+    runs-on: ${{ ((github.event_name != 'pull_request' && github.event_name != 'pull_request_target') || github.event.pull_request.head.repo.full_name == github.repository) && (vars.ERP_ARC_RUNNER || 'ubuntu-latest') || 'ubuntu-latest' }}
     timeout-minutes: 5
     # Secrets cannot be read in a job-level `if`, so availability is detected
     # here and published as boolean outputs. Without this the pipeline was
@@ -150,7 +150,7 @@ jobs:
 
   quality:
     name: Code Quality
-    runs-on: ubuntu-latest
+    runs-on: ${{ ((github.event_name != 'pull_request' && github.event_name != 'pull_request_target') || github.event.pull_request.head.repo.full_name == github.repository) && (vars.ERP_ARC_RUNNER || 'ubuntu-latest') || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
       - name: Checkout
@@ -211,7 +211,7 @@ jobs:
 
   test:
     name: Tests
-    runs-on: ubuntu-latest
+    runs-on: ${{ ((github.event_name != 'pull_request' && github.event_name != 'pull_request_target') || github.event.pull_request.head.repo.full_name == github.repository) && (vars.ERP_ARC_RUNNER || 'ubuntu-latest') || 'ubuntu-latest' }}
     # Backend tests are independent of lint/type checks; keep the quality gate
     # on the image jobs so validation runs concurrently without weakening CI.
     timeout-minutes: 45
@@ -267,7 +267,7 @@ jobs:
 
   frontend-build:
     name: Frontend Build
-    runs-on: ubuntu-latest
+    runs-on: ${{ ((github.event_name != 'pull_request' && github.event_name != 'pull_request_target') || github.event.pull_request.head.repo.full_name == github.repository) && (vars.ERP_ARC_RUNNER || 'ubuntu-latest') || 'ubuntu-latest' }}
     # Frontend validation is independent of backend quality checks.
     timeout-minutes: 20
     steps:
@@ -302,7 +302,7 @@ jobs:
 
   browser-qa:
     name: Browser QA (desktop + mobile)
-    runs-on: ubuntu-latest
+    runs-on: ${{ ((github.event_name != 'pull_request' && github.event_name != 'pull_request_target') || github.event.pull_request.head.repo.full_name == github.repository) && (vars.ERP_ARC_RUNNER || 'ubuntu-latest') || 'ubuntu-latest' }}
     timeout-minutes: 35
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/erp_test
@@ -427,7 +427,7 @@ jobs:
 
   docker-backend:
     name: Build Backend Image
-    runs-on: ubuntu-latest
+    runs-on: ${{ ((github.event_name != 'pull_request' && github.event_name != 'pull_request_target') || github.event.pull_request.head.repo.full_name == github.repository) && (vars.ERP_ARC_RUNNER || 'ubuntu-latest') || 'ubuntu-latest' }}
     needs: [quality, test, config]
     if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.rollback_production != '') }}
     outputs:
@@ -489,7 +489,7 @@ jobs:
 
   docker-frontend:
     name: Build Frontend Image
-    runs-on: ubuntu-latest
+    runs-on: ${{ ((github.event_name != 'pull_request' && github.event_name != 'pull_request_target') || github.event.pull_request.head.repo.full_name == github.repository) && (vars.ERP_ARC_RUNNER || 'ubuntu-latest') || 'ubuntu-latest' }}
     needs: [quality, frontend-build, config]
     if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.rollback_production != '') }}
     # Validate the image on PRs too; config keeps push disabled when secrets are unavailable.
@@ -551,7 +551,7 @@ jobs:
 
   security:
     name: Security Scan
-    runs-on: ubuntu-latest
+    runs-on: ${{ ((github.event_name != 'pull_request' && github.event_name != 'pull_request_target') || github.event.pull_request.head.repo.full_name == github.repository) && (vars.ERP_ARC_RUNNER || 'ubuntu-latest') || 'ubuntu-latest' }}
     needs: [docker-backend, docker-frontend, config]
     # Scans locally loaded images on every event. Nothing is pushed to a
     # registry until this job succeeds (see publish-images).
@@ -676,7 +676,7 @@ jobs:
 
   publish-images:
     name: Publish Images
-    runs-on: ubuntu-latest
+    runs-on: ${{ ((github.event_name != 'pull_request' && github.event_name != 'pull_request_target') || github.event.pull_request.head.repo.full_name == github.repository) && (vars.ERP_ARC_RUNNER || 'ubuntu-latest') || 'ubuntu-latest' }}
     needs: [docker-backend, docker-frontend, security, config]
     # Publishing happens only after both images pass the blocking Trivy gate;
     # :latest and release tags can never move ahead of the scan.
@@ -749,7 +749,7 @@ jobs:
 
   deploy-staging:
     name: Deploy to Staging
-    runs-on: ubuntu-latest
+    runs-on: ${{ ((github.event_name != 'pull_request' && github.event_name != 'pull_request_target') || github.event.pull_request.head.repo.full_name == github.repository) && (vars.ERP_ARC_RUNNER || 'ubuntu-latest') || 'ubuntu-latest' }}
     needs: [docker-backend, docker-frontend, security, publish-images, config]
     if: >-
       github.event_name == 'workflow_dispatch'
@@ -909,7 +909,7 @@ jobs:
 
   deploy-production:
     name: Deploy to Production
-    runs-on: ubuntu-latest
+    runs-on: ${{ ((github.event_name != 'pull_request' && github.event_name != 'pull_request_target') || github.event.pull_request.head.repo.full_name == github.repository) && (vars.ERP_ARC_RUNNER || 'ubuntu-latest') || 'ubuntu-latest' }}
     needs: [docker-backend, docker-frontend, security, publish-images, config]
     if: >-
       github.event_name == 'workflow_dispatch'
@@ -1065,7 +1065,7 @@ jobs:
 
   rollback-production:
     name: Roll Back Production
-    runs-on: ubuntu-latest
+    runs-on: ${{ ((github.event_name != 'pull_request' && github.event_name != 'pull_request_target') || github.event.pull_request.head.repo.full_name == github.repository) && (vars.ERP_ARC_RUNNER || 'ubuntu-latest') || 'ubuntu-latest' }}
     needs: [config]
     if: >-
       github.event_name == 'workflow_dispatch'

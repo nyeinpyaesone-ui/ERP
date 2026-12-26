@@ -63,7 +63,7 @@ jobs:
   cache-control:
     name: Runner Cache ${{ inputs.action }}
     if: inputs.action == 'cache-report' || inputs.action == 'cache-purge'
-    runs-on: ubuntu-latest
+    runs-on: ${{ ((github.event_name != 'pull_request' && github.event_name != 'pull_request_target') || github.event.pull_request.head.repo.full_name == github.repository) && (vars.ERP_ARC_RUNNER || 'ubuntu-latest') || 'ubuntu-latest' }}
     timeout-minutes: 15
     permissions:
       actions: write
@@ -124,7 +124,7 @@ jobs:
   build-image:
     name: Build Dev Workspace Image
     if: inputs.action == 'build-image'
-    runs-on: ubuntu-latest
+    runs-on: ${{ ((github.event_name != 'pull_request' && github.event_name != 'pull_request_target') || github.event.pull_request.head.repo.full_name == github.repository) && (vars.ERP_ARC_RUNNER || 'ubuntu-latest') || 'ubuntu-latest' }}
     timeout-minutes: 45
     permissions:
       contents: read
@@ -192,7 +192,7 @@ jobs:
   remote-code:
     name: Remote Code Task (PR)
     if: inputs.action == 'remote-code'
-    runs-on: ubuntu-latest
+    runs-on: ${{ ((github.event_name != 'pull_request' && github.event_name != 'pull_request_target') || github.event.pull_request.head.repo.full_name == github.repository) && (vars.ERP_ARC_RUNNER || 'ubuntu-latest') || 'ubuntu-latest' }}
     timeout-minutes: 30
     permissions:
       contents: write
