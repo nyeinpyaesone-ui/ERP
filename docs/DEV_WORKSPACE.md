@@ -81,6 +81,12 @@ bounded storage, resources), `controller-values.yaml`, optional
 
 ## Verification & constraints
 
+- Verified on `main` (`23591c17`, PR #215 merged): CI push run `51969113397` success;
+  `dev-workspace.yml` dispatch `51969288307` (`cache-report`) success;
+  dispatch `51969436823` (`build-image`, 4m44s) success. `remote-code` still requires
+  a live owner task prompt to verify PR creation.
+- `infra/arc/scripts/validate.sh` passed offline; `helm template`, cluster install and
+  live ARC CI remain unverified (no K8s/helm/kubectl on this host).
 - This host has no Docker daemon and no backend venv; **do not run local tests, builds, or
   containers here**. Verify image build/cache/remote-code through GitHub Actions
   (`gh run watch`, `gh run view --log-failed`).
