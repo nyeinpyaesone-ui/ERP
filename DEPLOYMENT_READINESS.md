@@ -23,6 +23,8 @@ Nothing here requires a Docker daemon, cloud account, or production credentials.
 | Repo guard | `scripts/repo-guard.sh` | ✅ Syntax-checked |
 | Notify/alerting | `scripts/notify.sh` | ✅ Syntax-checked |
 | Push verification | `scripts/verify-push.sh` | ✅ Syntax-checked |
+| Pre-deployment flight check | `scripts/preflight-deploy.sh` | ✅ 41 PASS, 0 FAIL |
+| Deployment readiness doc | `DEPLOYMENT_READINESS.md` | ✅ Live on main (PR #242) |
 | Production compose | `docker-compose.prod.yml` | ✅ Digest-pinned images, blue-green profiles |
 | Main compose | `docker-compose.yml` | ✅ Dev/test stack |
 | Nginx main config | `nginx.conf` | ✅ Rate limits, WebSocket, default_server |
@@ -37,6 +39,8 @@ Nothing here requires a Docker daemon, cloud account, or production credentials.
 | Backend env example | `backend/.env.example` | ✅ Local dev DSN |
 | Ship phase-7 context pack | `.ship/context/*/7-provision.yml` | ✅ Built + `check` PASS |
 | Ship phase-6 gate | `.ship/gates/6_prod_prep.md` | ✅ PASS, live on main |
+| PR #241 (MEMORY.md §1 snapshot) | Merged as `8034ad39` | ✅ CI green |
+| PR #242 (deployment readiness) | Merged as `57377c76` | ✅ CI green |
 
 ---
 
