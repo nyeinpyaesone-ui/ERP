@@ -4,7 +4,7 @@ Durable cross-session state. Companion to [`AGENTS.md`](../AGENTS.md)
 (AGENTS.md = **how the repo works**; this file = **what is true right now**).
 Append-only ledger; never store secrets (env var *names* only).
 
-**Last verified:** 2026-11-01 (session: Jev-Intercept repo-native — 295 passed, 58.96%, guard OK)
+**Last verified:** 2026-12-27 (session: AGENTS PROFILE + heartbeat + git audit + YAML inspection — all verified via tool output)
 
 ---
 
@@ -12,23 +12,25 @@ Append-only ledger; never store secrets (env var *names* only).
 
 | Fact | Value | Source |
 |------|-------|--------|
-| Git HEAD | `7d23e367` (image hygiene) with `f63edc7b` (gitleaks fix) + `ced1f9dc` (T-009 majors) beneath it; **in sync with `origin/main`** (this ledger entry rides the follow-up docs commit) | `git status -sb`, `git rev-parse` |
-| Worktree | **Clean (0)** — T-020 drift resolved: the dependency upgrade was committed, verified, and CI-proven | `git status --porcelain` |
-| Tracked files | **276** (−1: dead `tailwind.config.js` removed in the v4 migration) | `git ls-files \| wc -l` |
-| Commits | **121** (116 → 121 this session) | `git rev-list --count HEAD` |
-| Node | **v24.21.0** at `/usr/bin/node` (was v22.22.1 — the environment moved; the old AGENTS.md hardcoded the stale version, now removed) | `node --version` |
-| npm / npx | **10.9.2 on PATH** at `/home/admin/.local/bin` | `which npm npx` |
-| npm fallback | `/tmp/opencode/npm10/…` volatile — re-bootstrap if gone. Makefile is now **portable** (PATH-first, `/tmp` fallback only), fixed in `be57ca36` — the earlier "hardcodes this path" claim is stale | `ls`, `Makefile:18` |
-| Python | 3.14.4 (venv) — runs 285 tests; Docker image is 3.11-slim | `python --version` |
-| Alembic chain | **001 → 008** (offline SQL emits; GIN index fixed in `bb7295f2` so live PG works) | `alembic upgrade head --sql` |
-| Frontend (canonical) | `backend/frontend-react` — **105 vitest tests** (vitest 5.0.4), eslint 0 errors/127 warnings, vite build green, **npm audit 0 vulnerabilities** (tailwind 4.3.3 / react-router-dom 7.18.4) | `npm test`/`lint`/`build`/`audit` |
-| CI workflows | `ci.yml`, `codeql.yml`, `opencode.yml`, `release.yml` (**snyk-container.yml removed** `ad13f2bb`) | `ls .github/workflows` |
-| GitHub auth | **gh authenticated** as `nyeinpyaesone-ui` (was unauthenticated) | `gh auth status` |
-| GitHub secrets | **2 configured** — `DOCKER_PAT_BACKEND` + `DOCKER_PAT_FRONTEND` (set 2026-10-11T09:18Z); `SSH_PRIVATE_KEY` + `STAGING_*`/`PRODUCTION_*` known_hosts **still missing** (T-004) | `gh secret list` |
-| GitHub variables | `DOCKER_USER=powerrangeranikg` set; **STAGING_DOMAIN / PRODUCTION_DOMAIN unset** | `gh api .../actions/variables` |
-| GitHub environments | `staging` (main only) + `production` (v* tags only) **created 2026-10-11**, fail-closed; `Docker` orphan deleted; `copilot` auto-managed, left alone | `gh api .../environments` |
-| Docker daemon | **Down** — host is **proot/Termux class on aarch64** (no uid_map, `/data/data/com.termux` exists) | `docker ps`, new `erp_detect_runtime_class` |
-| Open PRs | **29** = 27 Dependabot + **2 from `nyeinpyaesone-ui`** (one is the qwen-chat task-bot class, T-017/T-019 — re-triage on next session) | `gh pr list` |
+| Git HEAD | `4955e1a6` (local branch `docs/session-ledger-2026-12-26`, ahead 1 / behind 1 vs origin/main); origin/main `5b245252` (PR #240 squash merge) | `git status -sb`, `git rev-parse` |
+| Worktree | **Clean (0)** — no uncommitted changes, no untracked files | `git status --porcelain` |
+| Tracked files | **432** | `git ls-files \| wc -l` |
+| Commits | **205** | `git rev-list --count HEAD` |
+| Node | **v18.19.1** at `/usr/bin/node` | `node --version` |
+| npm / npx | **9.2.0 on PATH** | `npm --version` |
+| Python | **3.12.3** | `python --version` |
+| Alembic chain | **001 → 008** (offline SQL emits; GIN index fixed) | `alembic upgrade head --sql` |
+| Frontend (canonical) | `backend/frontend-react` — vitest/eslint/build verified green in CI | CI run 52047711777 |
+| CI workflows | `ci.yml`, `codeql.yml`, `ghcr-publish.yml`, `dev-workspace.yml`, `monitoring.yml`, `release.yml`, `pr-map-reduce-orchestrator.yml` (7 workflows) | `ls .github/workflows` |
+| GitHub auth | **gh authenticated** as `nyeinpyaesone-ui` | `gh auth status` |
+| GitHub secrets | **5 configured** — `DOCKER_TOKEN`, `GH_TOKEN`, `OPENCODE_API_KEY`, `REMOTE_CODE_DEPLOY_KEY`, `SSH_PRIVATE_KEY`; **missing**: `STAGING_KNOWN_HOSTS`, `PRODUCTION_KNOWN_HOSTS` (deploy fails closed, T-004/T-011) | `gh secret list` |
+| GitHub variables | **2 configured** — `DOCKER_USER=powerrangeranikg`, `GH_USER=nyeinpyaesone-ui`; **missing**: `STAGING_DOMAIN`, `PRODUCTION_DOMAIN` (T-016) | `gh api .../actions/variables` |
+| GitHub environments | `staging` (main only), `production` (v* tags only), `copilot` (auto-managed) — all 3 have **0 protection rules** (not fail-closed) | `gh api .../environments` |
+| Docker daemon | **Down** — host is **proot/Termux class on aarch64** (no uid_map, `/data/data/com.termux` exists) | `docker ps`, `erp_detect_runtime_class` |
+| Open PRs | **1 open** — #226 Dependabot python-dependencies (15 updates); 23 merged (incl. #237–#240), 2 closed (#227, #230) | `gh pr list` |
+| Ship pipeline | Phase 6 complete (gate PASS), Phase 7 todo — owner-infrastructure-blocked | `.ship/state.yml` |
+| `.ship/gates/6_prod_prep.md` | **Created and live on main** (PASS verdict) | `.ship/gates/6_prod_prep.md` |
+| Latest CI on main | All 3 runs **success** at head `5b245252` (Push on main, CI, Publish Signed GHCR Images) | `gh api .../actions/runs?branch=main` |
 
 ## 2. Decisions ledger
 
