@@ -4,6 +4,17 @@
 > update this file. Add a `## YYYY-MM-DD` section per meaningful change (what changed, why, result,
 > pipeline phase).
 
+## 2026-12-26 — AGENTS.md refresh + expert-review cycle (automation-only pipeline)
+
+- PR #237 (publish-smoke evidence: DEV_WORKSPACE.md + progress.md + MEMORY §10 addendum) merged as `17c4d9e7`; PR CI run `51996567700` success.
+- AGENTS.md refreshed in place — PR #238 (head `1f6d37ba`) merged 2026-12-26T20:51:14Z as `4439cb40`; main CI all-green at the merge SHA (18 check-runs success/skipped: Tests, Frontend Build, Browser QA, Code Quality, Gitleaks, Deploy Configuration, Security Scan, both signed images, CodeQL Analyze ×6).
+- Expert review of the refresh (pr-docs-reviewer + pr-platform-reviewer, mapped from the requested ship-code-reviewer/ship-oss-scout/general names, absent from the roster): both **approve-with-fixes**. Major: `can_deploy_*` are Deploy Configuration job **outputs** (gated by `*_CONFIGURED` vars + environment SSH secrets), not secrets to configure; `rollback-production` does not require `publish-images`; the `erp-arc-runner` image is optional (publish, then digest-pin); ARC routing covers only ci.yml/dev-workspace.yml.
+- All 10 review fixes landed via PR #239 (head `53be4645`, 10 insertions/10 deletions): merged 2026-12-26T21:51:48Z as `c726b3cab1`; main CI at that SHA: all 19 check-runs success/skipped, zero failures (verified via live GitHub API at commit `c726b3cab131e9a6cc5a3fead6b379a5a64524c4`).
+- Tooling fact: this session ran without shell/file-edit tools — the full write→push→PR→CI-gated-merge→verify pipeline ran via one-shot OpenCode automations (shell actions + prompt pings back to the authorizing session). Pattern proven on PRs #238/#239 and this ledger PR.
+- Empirical merge-gate evidence at merge SHA `4439cb40`: 11 third-party GitHub App check suites (cursor, docker-scout, linear-code, coderabbitai, render, vercel, supabase, cloudflare-workers-and-pages, email-notion, arima-vercel, digitalocean, context7) stay queued forever; 4 pre-existing opencode-workflow startup_failure suites (triggering_actor null) also present. The `--admin` merge rule (ERP checks green only) is confirmed necessary.
+- Follow-ups filed in the PR #239 body (deliberately not in AGENTS.md): ghcr-publish.yml hardcodes CI workflow_id 298571584 (silent stop if ci.yml is recreated); publish-images refuses to overwrite an existing release tag.
+- `.ship/` audit (2026-12-27): phase-6 gate scorecard was missing (gate passed 2026-12-25, instruction recorded in MEMORY §9, file never written; all 6 evidence logs intact) — backfilled as `.ship/gates/6_prod_prep.md` in this PR. `signoffs: []` noted (retroactive entries pending owner confirmation). Phases 0-2 remain todo/ungated while 3-6 are gated (build track ran ahead; gate fields are gate_check.py-owned, not hand-edited).
+
 ## 2026-12-26 — Published reusable dev workspace image; close published-image smoke gap
 
 - PR #235 pinned upstream ARC runner/DinD images to verified multi-arch digests; main CI `51991449035` success at `98854870`, `infra/arc/scripts/validate.sh` PASSED (only remaining mutable upstream ref is the custom `erp-arc-runner:latest`).
