@@ -158,7 +158,7 @@ services:
   # Pinned for reproducibility; ollama/ollama ships linux/amd64 + linux/arm64
   # manifests so ARM Linux production hosts pull the right variant.
   ollama:
-    image: ollama/ollama:0.9.6@sha256:f478761c18fea69b1624e095bce0f8aab06825d09ccabcd0f88828db0df185ce
+    image: ollama/ollama:0.40.26@sha256:668c3d617fb5909328accbb74eb435e2fde5573a6b8227636c6d90fa0abf52b5
     container_name: erp-ollama
     restart: unless-stopped
     # No ports published - internal access only

@@ -71,7 +71,7 @@ services:
   # model-runtime changes silently. ollama/ollama publishes linux/amd64 and
   # linux/arm64 manifests, so this works on ARM Linux hosts out of the box.
   ollama:
-    image: ollama/ollama:0.9.6@sha256:f478761c18fea69b1624e095bce0f8aab06825d09ccabcd0f88828db0df185ce
+    image: ollama/ollama:0.40.26@sha256:668c3d617fb5909328accbb74eb435e2fde5573a6b8227636c6d90fa0abf52b5
     container_name: erp_solution-ollama
     ports:
       - "11434:11434"
